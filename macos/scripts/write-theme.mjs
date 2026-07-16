@@ -60,7 +60,7 @@ if (!imageStat.isFile() || imageStat.size < 1 || imageStat.size > 16 * 1024 * 10
   throw new Error("The prepared theme image must be non-empty and no larger than 16 MB.");
 }
 
-const name = valueFor("name", "我的 Codex Dream Skin").trim().slice(0, 80);
+const name = valueFor("name", "我的 Codex Skin Plugin").trim().slice(0, 80);
 const tagline = valueFor("tagline", "把喜欢的画面变成可交互的 Codex 工作台。").trim().slice(0, 160);
 const quote = valueFor("quote", "MAKE SOMETHING WONDERFUL").trim().slice(0, 80);
 const accent = validateHex(valueFor("accent", "#7cff46"), "accent");
@@ -70,12 +70,13 @@ const highlight = validateHex(valueFor("highlight", "#642a8c"), "highlight");
 const custom = {
   schemaVersion: 1,
   id: `custom-${Date.now()}`,
-  name: name || "我的 Codex Dream Skin",
-  brandSubtitle: "CODEX DREAM SKIN",
+  name: name || "我的 Codex Skin Plugin",
+  brandSubtitle: "CODEX SKIN PLUGIN",
   tagline: tagline || "把喜欢的画面变成可交互的 Codex 工作台。",
+  workTagline: "把灵感、资料与执行集中在一个工作台。",
   projectPrefix: "选择项目 · ",
   projectLabel: "◉  选择项目",
-  statusText: "DREAM SKIN ONLINE",
+  statusText: "CODEX SKIN ONLINE",
   quote: quote || "MAKE SOMETHING WONDERFUL",
   image,
   colors: {
@@ -89,6 +90,37 @@ const custom = {
     text: "#f2fff7",
     muted: "#a7c2ba",
     line: hexToRgba(accent, 0.32),
+  },
+  modes: {
+    light: {
+      background: "#f6f3f4",
+      panel: "#ffffff",
+      panelAlt: "#fff7f8",
+      accent,
+      accentAlt: accent,
+      secondary,
+      highlight,
+      text: "#241f21",
+      muted: "#71666a",
+      line: hexToRgba(accent, 0.22),
+    },
+    dark: {
+      background: "#071116",
+      panel: "#0b1a20",
+      panelAlt: "#10272c",
+      accent,
+      accentAlt: accent,
+      secondary,
+      highlight,
+      text: "#f2fff7",
+      muted: "#a7c2ba",
+      line: hexToRgba(accent, 0.32),
+    },
+  },
+  design: {
+    radius: 24,
+    blur: 18,
+    density: "balanced",
   },
 };
 

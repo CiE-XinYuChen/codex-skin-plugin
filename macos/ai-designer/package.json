@@ -1,0 +1,28 @@
+{
+  "name": "codex-skin-ai-designer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local ChatGPT App and MCP server for AI-assisted Codex Skin theme design and sharing.",
+  "scripts": {
+    "build": "node scripts/build-bundle.mjs",
+    "check": "tsc --noEmit",
+    "start": "tsx src/server.ts --stdio",
+    "test:engine": "node --import tsx test/theme-engine-transaction.mts",
+    "test:user-presence": "node --import tsx test/user-presence.mts",
+    "test:stdio:direct": "node test/stdio-smoke.mjs --direct",
+    "test:stdio:bundle": "node test/stdio-smoke.mjs --bundle",
+    "test:stdio": "node test/stdio-smoke.mjs ../scripts/start-ai-designer-macos.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.4",
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "esbuild": "0.28.1",
+    "tsx": "4.23.1",
+    "typescript": "5.9.2"
+  }
+}

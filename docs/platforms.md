@@ -1,52 +1,52 @@
-# 平台对照
+# 平台与路径对照
 
-## 运行模型（两边相同）
+## macOS 1.0.0
 
 ```text
-用户本机主题工具
-    │  启动官方 Codex + 本机 CDP
+Codex Skin Plugin
+    │  校验官方签名与运行时
+    │  启动官方 ChatGPT + 127.0.0.1 回环 CDP
     ▼
-官方 Codex Desktop（不改 asar / 签名）
-    │  注入 CSS + 装饰 DOM
-    ▼
-仍用原生侧栏 / 输入框 / 建议卡
+官方 ChatGPT Desktop（Chat / Work / Codex）
 ```
 
-## 路径速查
+| 项目 | 路径 / 状态 |
+| --- | --- |
+| 当前应用基线 | `/Applications/ChatGPT.app` `26.707.91948`（`com.openai.codex`） |
+| 安装引擎 | `~/.codex/codex-skin-plugin` |
+| 状态、主题、日志 | `~/Library/Application Support/CodexSkinPlugin` |
+| Codex 插件 manifest | `macos/plugin/plugins/codex-skin-plugin/.codex-plugin/plugin.json` |
+| Marketplace 建议路径 | `~/.codex/marketplaces/codex-skin-plugin-1.0.0` |
+| 注入方式 | 经身份验证的回环 CDP；不改 `app.asar` / 签名 |
 
-### macOS
+## Windows legacy
 
-| 用途 | 路径 |
-|------|------|
-| 源码（本整理包） | `Codex-Dream-Skin/macos/` |
-| 安装后引擎 | `~/.codex/codex-dream-skin-studio` |
-| 状态 / 日志 | `~/Library/Application Support/CodexDreamSkinStudio` |
-| Codex 配置 | `~/.codex/config.toml`（仅外观相关项可能被改，可恢复） |
+Windows 目录保留前身实现，尚未采用 1.0.0 的新状态路径、插件、AI Designer 与主题分享模型。
 
-### Windows
-
-| 用途 | 路径 |
-|------|------|
-| 源码（本整理包） | `Codex-Dream-Skin/windows/` |
+| 项目 | 旧路径 / 状态 |
+| --- | --- |
+| 应用 | 独立 Codex Desktop |
 | 状态 / 日志 | `%LOCALAPPDATA%\CodexDreamSkin` |
-| Codex 配置 | `%USERPROFILE%\.codex\config.toml` |
-| 默认 CDP 端口 | `9335`（Mac 包默认从 `9341` 起选空闲口） |
+| 启动 / 恢复 | `windows/scripts/*.ps1` |
 
 ## 能力矩阵
 
-| 功能 | macOS | Windows |
-|------|:-----:|:-------:|
-| 安装脚本 | ✅ | ✅ |
-| 启动 + 注入 | ✅ | ✅ |
-| 一键恢复 | ✅ | ✅ |
-| 实机 verify / 截图 | ✅ | ✅ |
-| 用户选图定制 | ✅ | ❌ |
-| 官方签名校验 | ✅ | 部分（Store 包发现） |
-| 客户部署提示词 | ✅ | ❌（可用 Mac 文案改写） |
-| 打客户 ZIP | ✅ `build-client-release.sh` | 手动压缩 `windows/` |
+| 能力 | macOS 1.0.0 | Windows legacy |
+| --- | ---: | ---: |
+| Chat、Work、Codex 三界面 | ✅ | ❌ |
+| 独立浅色 / 深色色板 | ✅ | ❌ |
+| ChatGPT 对话式 AI 主题共创 | ✅ | ❌ |
+| 预览后确认、撤销 | ✅ | ❌ |
+| `.codexskin` 导出 / 检查 / 导入 / 应用 | ✅ | ❌ |
+| Codex Plugin / stdio MCP | ✅ | ❌ |
+| exact manifest 后局部处理 quarantine | ✅ | ❌ |
+| 外部注入且不修改官方应用 | ✅ | ✅ |
 
-## 不要放进这个目录的东西
+## 永不收集或分享
 
-- API Key、`.codex/auth.json`
+- 聊天记录与隐私对话
+- API Key、访问令牌、`auth.json`
 - 中转站密钥、服务器私钥
-- 含客户隐私的实机截图（若要公开）
+- 本机绝对路径、日志、备份和 AI rationale
+
+主题图片像素中的可见内容不在自动清理范围内，发送前必须人工检查。

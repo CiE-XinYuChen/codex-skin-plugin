@@ -1,150 +1,72 @@
-# Codex Dream Skin · 项目记录
+# Codex Skin Plugin 项目说明
 
-> 本地归档说明。面向维护者，不是用户安装手册。  
-> 仓库首页：[`../README.md`](../README.md)（中文）· [`../README.en.md`](../README.en.md)（English）  
-> GitHub：https://github.com/Fei-Away/Codex-Dream-Skin
+## 定位
 
----
+**Codex Skin Plugin 1.0.0** 是面向合并后 **ChatGPT 桌面应用**的独立主题项目：
 
-## 1. 它是什么
+- 当前 macOS 基线为 `ChatGPT.app` `26.707.91948`（`com.openai.codex`）
+- 覆盖 Chat、ChatGPT Work 与 Codex 三种界面
+- 每套主题同时包含浅色与深色色板
+- 允许用户在 AI 对话中共创、预览、确认、撤销和分享主题
+- 不修改官方 `.app`、`app.asar`、签名、账号或 API 配置
 
-**Codex Dream Skin** 是给 **OpenAI Codex 桌面端** 用的**外部主题 / 换肤**方案：
+本项目采用全新的名称、`1.0.0` 版本序列和 `codex-skin-plugin` 运行标识，**不继承 Codex Dream Skin 的版本号**。Windows 目录仍是未对齐 1.0.0 的旧实现，其中的旧路径名称仅表示兼容历史数据。
 
-- 本机 **CDP** 注入 CSS + 装饰 DOM
-- **不修改**官方 `.app` / `app.asar` / WindowsApps / 代码签名
-- 侧栏、建议卡、项目选择、输入框仍是**原生可点控件**（不是整窗假截图）
-- 可换图、可一键恢复
-- **不会**静默改写 API Key / Base URL（换肤与中转配置分开）
-
-非 OpenAI 官方产品。
-
----
-
-## 2. 来源与时间线（简）
-
-| 阶段 | 说明 |
-|------|------|
-| 素材包 | 微信传播的 Win / Mac 皮肤包（RAR/ZIP），含注入脚本与主题资源 |
-| 安全审 | 核对是否改 asar、是否静默劫持 API；结论：以本机 CDP 注入为主，开源时明确禁止静默中转劫持 |
-| 整理开源 | 按平台拆成 `macos/`、`windows/`，补 README 图库与安装入口 |
-| 本地美化 | Mac 本机引擎装在 `~/.codex/codex-dream-skin-studio`；CSS 走浅色壳 + 可选底部赞助 chip |
-| 赞助 | Passion8（`aff=TuPe`）写在 README 顶部；强调满血中转卖点，且与换肤配置隔离 |
-| 图库 | `docs/images/gallery/skin-01`～`08`；粉系定制 → 财神打工 → 红白科幻… |
-| i18n | 默认中文 `README.md`，英文 `README.en.md`，顶部互链 |
-
-本地曾用过 `8765` 静态预览与临时 injector；**发布后不要求**常驻这两个进程。桌面快捷方式指向已安装引擎，不依赖本仓库路径。
-
----
-
-## 3. 架构（两边相同）
+## 工作方式
 
 ```text
-用户本机主题工具（本仓库脚本 / 已安装引擎）
-    │  启动官方 Codex + 本机 CDP（127.0.0.1）
-    ▼
-官方 Codex Desktop（不改 asar / 签名）
-    │  注入 CSS + 装饰 DOM
-    ▼
-原生侧栏 / 输入框 / 建议卡 + 主题外观
+用户 / AI 对话
+    │
+    ├─ 生成 light + dark 受约束主题方案
+    │      └─ Widget 预览 Chat / Work / Codex
+    │
+    ├─ 用户明确确认
+    │      └─ 原子备份、写入主题、可撤销
+    │
+    └─ 本机脚本
+           ├─ 验证官方 ChatGPT.app 与内置 Node 签名
+           ├─ 启动 127.0.0.1 回环 CDP
+           └─ 向受支持的 app:// renderer 注入 CSS / 装饰层
+
+官方 ChatGPT Desktop（原生控件与交互保持不变）
 ```
 
-更细的平台路径见 [`platforms.md`](./platforms.md)。
+注入器在应用外运行，只连接经过进程身份验证的回环 CDP。第一次启用 CDP 或完整 Restore 需要重启 ChatGPT，必须先获得用户授权；已经存在安全会话时优先热应用。
 
----
+## AI Designer 与插件
 
-## 4. 仓库结构
+- **Codex Plugin**：通过 stdio 启动本机 MCP，不开放监听端口。
+- **ChatGPT 自定义 App**：通过 OpenAI Secure MCP Tunnel 启动同一个 stdio MCP，不使用 URL 静态密钥。
+- **主题输入**：只接受名称、标语、受限枚举、设计 token 和通过对比度检查的 light / dark 色板；不执行模型生成的 CSS、JavaScript、Shell 或文件路径。
+- **确认边界**：模型发起的写操作依赖宿主审批；Widget 点击另使用短时、目标绑定、一次性的随机令牌。
 
-```text
-Codex-Dream-Skin/
-├── README.md              # 默认中文
-├── README.en.md           # English
-├── docs/
-│   ├── PROJECT.md         # 本文件（项目记录）
-│   ├── platforms.md       # Win/Mac 路径与能力矩阵
-│   ├── promo-copy.md      # 宣传文案（朋友圈等，注意肖像/IP）
-│   └── images/
-│       ├── gallery/       # README 效果图 skin-01…08
-│       └── sponsor-passion8.png
-├── macos/                 # Mac 脚本、资源、LICENSE、SKILL
-└── windows/               # Windows PowerShell / 注入脚本
-```
+## 分享边界
 
-**安装后的运行位置（Mac，与仓库分离）：**
+- `.codexskin` 是严格校验的 JSON + JPEG 数据包，不是可执行插件。
+- 检查、导入主题库、应用主题是三项独立操作。
+- 包含允许分享的主题文字、色板、设计参数、重新编码素材、时间、版本与哈希；不包含聊天记录、本机路径、访问密钥、日志、备份或 AI rationale。
+- 图片重编码会移除嵌入元数据，但不会遮挡像素中可见的人脸、文字或秘密。
+- 第三方主题文字是不可提示化的不可信数据；模型只读取摘要与校验后的视觉字段，用户应在本机文本查看器中检查完整文字。
 
-| 用途 | 路径 |
-|------|------|
-| 引擎 | `~/.codex/codex-dream-skin-studio` |
-| 状态 / 主题 | `~/Library/Application Support/CodexDreamSkinStudio` |
-| 桌面启动器 | `~/Desktop/Codex Dream Skin*.command` → 指向上面的引擎脚本 |
+## 分享插件
 
-Windows 状态目录见 `platforms.md`（`%LOCALAPPDATA%\CodexDreamSkin`）。
+- **Workspace 分享**：ChatGPT desktop 的 **Plugins → Created by you → Share**，只面向同一 workspace；不会发布到公共 Plugins Directory。
+- **CLI / 仓库分发**：使用本地 marketplace 或发布 ZIP。
+- Marketplace 安装目录是 Codex 持续读取的来源，必须放在稳定路径并长期保留。
 
----
+## macOS 下载安全
 
-## 5. Git / 移动目录说明
+1. 先从可信发布页核对 ZIP SHA-256。
+2. 再运行包内 exact manifest 检查。
+3. 只有用户明确同意后，才从已验证包根移除 `com.apple.quarantine`。
+4. 不关闭 Gatekeeper / SIP，不越过包根，不修改 ChatGPT.app。
 
-- **远程**：`origin` → `https://github.com/Fei-Away/Codex-Dream-Skin.git`
-- **分支**：`main`
-- **整夹移动本地路径**（例如从 `中转站/New-api` 挪到 `Personal_Developer`）：
-  - **不影响** `.git` 历史、commit、remote
-  - **不影响** GitHub 上的仓库
-  - 只需用 `mv` 移动整个含 `.git` 的目录；之后在新路径里 `git status` 即可
-  - 若 IDE / 终端仍开着旧路径工作区，需重新打开新路径
+内部 manifest 只能验证文件集合一致性，不是发布者签名，也不能单独证明来源。
 
-桌面 `.command` 与 `~/.codex/...` **不依赖**本仓库磁盘位置，移动开源目录后主题安装仍可用。
+## 发布原则
 
----
-
-## 6. 安全与合规边界
-
-1. CDP **仅** `127.0.0.1`，主题运行期勿跑来路不明的本机程序  
-2. 不改官方安装目录与签名  
-3. **禁止**安装脚本静默写入第三方 Base URL / Key  
-4. 效果图含人物 / IP 时仅作主题示意；商用再分发需自行确认肖像与商标  
-5. 宣传文案见 `promo-copy.md`（避免未授权商业化表述）
-
----
-
-## 7. 赞助（Passion8）
-
-- 注册链：`https://passion8.cc/register?aff=TuPe`
-- README 调性：更智能的连接 / 满血 AI 中转 / 官方模型、无降智无套壳 / 一行接 Codex·Claude Code·Grok  
-- 固定声明：换肤与 API 配置互相独立  
-
-Logo 资源：`docs/images/sponsor-passion8.png`（及 svg）。
-
----
-
-## 8. 常用维护动作
-
-| 动作 | 说明 |
-|------|------|
-| 换图库图 | 替换 `docs/images/gallery/skin-XX.jpg`，同步改 README 两份 caption |
-| 改赞助文案 | 同时改 `README.md` 与 `README.en.md` |
-| 发版推送 | 在本仓库目录 `git add` → `commit` → `push origin main` |
-| Mac 本机主题 | 改 `~/.codex/codex-dream-skin-studio` 的 CSS/inject；与 GitHub 源码可不同步，属本机实验位 |
-
----
-
-## 9. 本地路径变迁
-
-| 时间 | 路径 |
-|------|------|
-| 初开源整理 | `~/Desktop/中转站/New-api/Codex-Dream-Skin` |
-| 归档位置 | `~/Desktop/Personal_Developer/Codex-Dream-Skin` |
-
-（若再次移动，在本表追加一行即可。）
-
----
-
-## 10. 相关但不在本仓
-
-| 项 | 说明 |
-|----|------|
-| 本机已装引擎 | `~/.codex/codex-dream-skin-studio` |
-| Passion8 主站 / NewAPI | 独立业务；本仓只做赞助致谢与配置隔离说明 |
-| 中转站其它项目 | 勿与本仓混目录；本仓可独立于 New-api 工作区存在 |
-
----
-
-*最后更新：随仓库提交维护。有架构变更时优先改本文件与 `platforms.md`。*
+- 版本来源：`macos/VERSION`
+- 用户变更：`macos/CHANGELOG.md`
+- 当前结构基线：`26.707.91948`
+- 官方 ChatGPT 更新后先运行 Verify，再声明新版本兼容
+- 自动化测试、静态结构测试与真实 Light / Dark × Chat / Work / Codex 实机矩阵必须分开记录，不能互相替代

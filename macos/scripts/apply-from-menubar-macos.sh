@@ -6,50 +6,60 @@ set +e
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:${PATH:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
-STATE_ROOT="${HOME}/Library/Application Support/CodexDreamSkinStudio"
-LOG_OUT="${STATE_ROOT}/menubar-apply.log"
 
-/bin/mkdir -p "$STATE_ROOT" 2>/dev/null
-{
-  echo "==== $(/bin/date -u '+%Y-%m-%dT%H:%M:%SZ') apply start ===="
-} >>"$LOG_OUT" 2>/dev/null
+# shellcheck source=/dev/null
+. "$SCRIPT_DIR/common-macos.sh" || {
+  printf 'Codex Skin Plugin: unable to load engine scripts.\n' >&2
+  exit 1
+}
+ensure_state_root || exit 1
+LOG_OUT="${STATE_ROOT}/menubar-apply.log"
+printf '==== %s apply start ====\n' "$(/bin/date -u '+%Y-%m-%dT%H:%M:%SZ')" >>"$LOG_OUT" 2>/dev/null
 
 progress() {
-  printf '[progress] %s\n' "$*" >>"$LOG_OUT" 2>/dev/null
-  /usr/bin/osascript -e "display notification \"$*\" with title \"Codex Dream Skin\"" >/dev/null 2>&1 &
+  local message="$*"
+  printf '[progress] %s\n' "$message" >>"$LOG_OUT" 2>/dev/null
+  (
+    /usr/bin/osascript - "$message" <<'APPLESCRIPT'
+on run argv
+  display notification (item 1 of argv) with title "Codex Skin Plugin"
+end run
+APPLESCRIPT
+  ) >/dev/null 2>&1 &
 }
 
 alert() {
-  /usr/bin/osascript -e "display alert \"Codex Dream Skin\" message \"$1\"" >/dev/null 2>&1 || true
+  /usr/bin/osascript - "$1" <<'APPLESCRIPT' >/dev/null 2>&1 || true
+on run argv
+  display alert "Codex Skin Plugin" message (item 1 of argv)
+end run
+APPLESCRIPT
 }
 
 confirm() {
   local message="$1"
   local ok_label="${2:-继续}"
-  /usr/bin/osascript <<APPLESCRIPT >/dev/null 2>&1
-display dialog "$(printf '%s' "$message" | /usr/bin/sed 's/"/\\"/g')" buttons {"取消", "$ok_label"} default button "$ok_label" with title "Codex Dream Skin"
+  /usr/bin/osascript - "$message" "$ok_label" <<'APPLESCRIPT' >/dev/null 2>&1
+on run argv
+  set dialogMessage to item 1 of argv
+  set okLabel to item 2 of argv
+  display dialog dialogMessage buttons {"取消", okLabel} default button okLabel with title "Codex Skin Plugin"
+end run
 APPLESCRIPT
 }
 
 progress "已收到点击…"
 
-# shellcheck source=/dev/null
-. "$SCRIPT_DIR/common-macos.sh" >>"$LOG_OUT" 2>&1 || {
-  alert "无法加载引擎脚本"
-  exit 1
-}
-
 PORT=9341
 if [ -f "$STATE_PATH" ]; then
-  saved_port="$(state_field port 2>/dev/null || true)"
-  [ -n "${saved_port:-}" ] && PORT="$saved_port"
+  PORT="$(state_cdp_port)" || fail "The saved CDP port is invalid."
 fi
 
 CHEAP_RUNNING="false"
 /usr/bin/pgrep -x ChatGPT >/dev/null 2>&1 && CHEAP_RUNNING="true"
 
 if [ "$CHEAP_RUNNING" = "false" ]; then
-  if ! confirm "Codex 未打开。
+  if ! confirm "ChatGPT 未打开。
 将启动并应用皮肤（约 10–30 秒，右上角会有进度通知）。" "启动并应用"; then
     progress "已取消"
     exit 0
@@ -62,20 +72,20 @@ else
   fi
 fi
 
-progress "检查 Codex…"
+progress "检查 ChatGPT…"
 if ! discover_codex_app >>"$LOG_OUT" 2>&1; then
-  alert "未找到官方 Codex。"
+  alert "未找到官方 ChatGPT.app。"
   exit 1
 fi
 if ! require_macos_runtime >>"$LOG_OUT" 2>&1; then
-  alert "Codex 运行时校验失败。"
+  alert "ChatGPT.app 运行时校验失败。"
   exit 1
 fi
 
 ensure_state_root
 progress "启动/连接调试口（可能 10–30 秒）…"
 
-"$SCRIPT_DIR/start-dream-skin-macos.sh" --port "$PORT" --restart-existing >>"$LOG_OUT" 2>&1
+"$SCRIPT_DIR/start-codex-skin-plugin-macos.sh" --port "$PORT" --prompt-restart >>"$LOG_OUT" 2>&1
 code=$?
 
 if [ "$code" -eq 0 ]; then

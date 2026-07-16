@@ -32,31 +32,56 @@ discover_codex_app
 require_macos_runtime
 ensure_state_root
 
-if [ "$RESET_DEMO" = "true" ]; then
-  "$NODE" "$SCRIPT_DIR/write-theme.mjs" reset-demo --output-dir "$THEME_DIR"
-else
+if [ "$RESET_DEMO" != "true" ]; then
   if [ -z "$IMAGE" ]; then
     IMAGE="$(/usr/bin/osascript -e 'POSIX path of (choose file with prompt "选择一张主题图片（建议横向、宽度 2000px 以上）" of type {"public.image"})')" \
       || fail "Image selection was cancelled."
   fi
-  [ -f "$IMAGE" ] || fail "Selected image does not exist: $IMAGE"
+  [ -f "$IMAGE" ] && [ ! -L "$IMAGE" ] || fail "Selected image does not exist or is a symbolic link: $IMAGE"
   SOURCE_BYTES="$(/usr/bin/stat -f '%z' "$IMAGE")"
   [ "$SOURCE_BYTES" -le 52428800 ] || fail "Selected image is larger than 50 MB. Choose a smaller file."
 
   if [ -z "$THEME_NAME" ]; then
-    THEME_NAME="$(/usr/bin/osascript -e 'text returned of (display dialog "给这套主题起个名字" default answer "我的 Codex Dream Skin" buttons {"取消", "继续"} default button "继续")')" \
+    THEME_NAME="$(/usr/bin/osascript -e 'text returned of (display dialog "给这套主题起个名字" default answer "我的 Codex Skin Plugin" buttons {"取消", "继续"} default button "继续")')" \
       || fail "Theme setup was cancelled."
   fi
   if [ -z "$TAGLINE" ]; then TAGLINE="把喜欢的画面变成可交互的 Codex 工作台。"; fi
   if [ -z "$QUOTE" ]; then QUOTE="MAKE SOMETHING WONDERFUL"; fi
+fi
 
-  /bin/mkdir -p "$THEME_DIR"
-  /bin/chmod 700 "$THEME_DIR"
+acquire_theme_mutation_lock 30
+PREPARED_DIR="$STATE_ROOT/.theme-custom-$$-$(/bin/date '+%s')"
+cleanup_customize() {
+  /bin/rm -rf "$PREPARED_DIR" 2>/dev/null || true
+  release_theme_mutation_lock
+}
+trap cleanup_customize EXIT
+trap 'exit 130' HUP INT TERM
+[ ! -e "$PREPARED_DIR" ] && [ ! -L "$PREPARED_DIR" ] \
+  || fail "Temporary theme path already exists."
+/bin/mkdir -m 700 "$PREPARED_DIR"
+
+if [ "$RESET_DEMO" = "true" ]; then
+  BUNDLED_MANIFEST="$PROJECT_ROOT/assets/theme.json"
+  [ -f "$BUNDLED_MANIFEST" ] && [ ! -L "$BUNDLED_MANIFEST" ] \
+    || fail "Bundled theme manifest is missing or unsafe."
+  image_name="$("$NODE" -e '
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+    if (typeof value.image !== "string" || value.image !== path.basename(value.image) ||
+        !/\.(?:png|jpe?g|webp)$/i.test(value.image)) process.exit(1);
+    process.stdout.write(value.image);
+  ' "$BUNDLED_MANIFEST")" || fail "Bundled theme artwork name is invalid."
+  [ -f "$PROJECT_ROOT/assets/$image_name" ] && [ ! -L "$PROJECT_ROOT/assets/$image_name" ] \
+    || fail "Bundled theme artwork is missing or unsafe."
+  /bin/cp "$BUNDLED_MANIFEST" "$PREPARED_DIR/theme.json"
+  /bin/cp "$PROJECT_ROOT/assets/$image_name" "$PREPARED_DIR/$image_name"
+  /bin/chmod 600 "$PREPARED_DIR/theme.json" "$PREPARED_DIR/$image_name"
+else
   image_name="background-$(/bin/date '+%Y%m%d-%H%M%S')-$$.jpg"
-  temporary="$THEME_DIR/.${image_name}.tmp.jpg"
-  prepared="$THEME_DIR/$image_name"
-  cleanup_temporary() { /bin/rm -f "$temporary"; }
-  trap cleanup_temporary EXIT
+  temporary="$PREPARED_DIR/.${image_name}.tmp.jpg"
+  prepared="$PREPARED_DIR/$image_name"
   /usr/bin/sips -s format jpeg -s formatOptions 84 -Z 3200 "$IMAGE" --out "$temporary" >/dev/null \
     || fail "macOS could not convert the selected image. Use PNG, JPEG, HEIC, TIFF, or WebP."
   [ -s "$temporary" ] || fail "The converted image is empty."
@@ -66,15 +91,16 @@ else
   /bin/chmod 600 "$prepared"
 
   "$NODE" "$SCRIPT_DIR/write-theme.mjs" custom \
-    --output-dir "$THEME_DIR" --image "$image_name" \
+    --output-dir "$PREPARED_DIR" --image "$image_name" \
     --name "$THEME_NAME" --tagline "$TAGLINE" --quote "$QUOTE" \
     --accent "$ACCENT" --secondary "$SECONDARY" --highlight "$HIGHLIGHT"
-  /usr/bin/find "$THEME_DIR" -maxdepth 1 -type f -name 'background-*' ! -name "$image_name" -delete
-  trap - EXIT
 fi
+
+activate_prepared_theme "$PREPARED_DIR"
 
 if [ "$APPLY_NOW" = "true" ]; then
-  "$SCRIPT_DIR/start-dream-skin-macos.sh" --port 9341 --prompt-restart
+  CODEX_SKIN_THEME_LOCK_HELD=1 \
+    "$SCRIPT_DIR/start-codex-skin-plugin-macos.sh" --port 9341 --prompt-restart
 fi
 
-printf 'Codex Dream Skin Studio theme is ready.\n'
+printf 'Codex Skin Plugin theme is ready.\n'

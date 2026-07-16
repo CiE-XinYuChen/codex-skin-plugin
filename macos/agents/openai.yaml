@@ -1,4 +1,4 @@
 interface:
-  display_name: "Codex Dream Skin Studio"
-  short_description: "Turn a personal image into a reversible macOS Codex theme"
-  default_prompt: "Use $codex-dream-skin-studio to install, customize, verify, or restore my macOS Codex theme without modifying the official app."
+  display_name: "Codex Skin Plugin"
+  short_description: "Co-design and safely share reversible ChatGPT desktop themes"
+  default_prompt: "Use $codex-skin-plugin to design, share, install, verify, or restore a light/dark ChatGPT desktop theme without modifying the official app."

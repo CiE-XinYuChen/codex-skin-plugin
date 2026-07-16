@@ -1,41 +1,61 @@
-# QA inventory
+# QA inventory — Codex Skin Plugin 1.0.0
+
+This is the acceptance checklist for the new `codex-skin-plugin` release line. Reports from the former Dream Skin repository are not evidence for this release.
 
 ## Required user-visible behavior
 
-1. Home route shows one independent image banner, live native heading, two to four native suggestion cards, the real project selector, and native composer.
-2. Normal tasks show the selected image behind restrained gradients and translucent live content surfaces.
-3. Sidebar, navigation, messages, approvals, project selector, attachments, composer, menus, hover, focus, and keyboard input remain native and interactive.
-4. Decorative layers have `pointer-events: none`; no screenshot or raster UI is used as an overlay.
-5. Route changes, renderer reloads, and ordinary refreshes reapply the current theme while the verified injector runs.
-6. Official application signature and `app.asar` remain unchanged.
-7. Restore removes live DOM/CSS, restores the two saved base-theme values, closes the CDP session after restart, and supports later reinstallation.
+1. Chat, ChatGPT Work, and Codex are detected independently and keep their native controls and interaction.
+2. Work / Codex home routes show the selected image as an independent banner. Normal pages use the same image as a restrained background behind live native content.
+3. The Chat surface receives a themed panel without replacing its native composer, model picker, close button, or resizable layout.
+4. Light and dark appearance use separate readable palettes. Switching appearance or product surface reapplies the active theme without editing the official application.
+5. Sidebar, navigation, messages, approvals, project selector when present, attachments, composer, menus, hover, focus, keyboard input, and window resizing remain native and interactive.
+6. Decorative layers use `pointer-events: none`; no screenshot or raster UI is used as an overlay.
+7. Route changes and renderer reloads reapply the current theme while the verified injector runs.
+8. The official application signature and `app.asar` remain unchanged. Restore removes live DOM/CSS and closes the themed CDP session after restart.
 
-## Automated checks
+## Isolated automated checks
 
-- Shell and JavaScript syntax checks.
-- Payload construction with bundled demo and an isolated custom theme.
-- Reject unsupported theme config, unsafe image paths, invalid colors, oversized images, non-loopback WebSocket URLs, and unrecognized renderer targets.
-- Exact install/restore round trip for the two TOML settings while preserving unrelated values.
-- Empty `HOME` recovery.
-- Official app and internal Node signature, Team ID, architecture, and version validation.
-- Port collision selection and saved-port reuse.
-- PID reuse protection through PID, start time, executable, script path, and command-line matching.
-- Live verification after `Page.reload` returns version `1.0.0` and `pass: true`.
-- Strict home verification requires a visible banner of at least 320×160, two to four visible native cards, visible project button, composer, sidebar, non-interactive decoration, and no horizontal overflow.
+`tests/run-tests.sh` covers:
 
-## Visual checks
+- shell / JavaScript syntax and TypeScript compilation;
+- payload construction for the bundled and an isolated custom theme;
+- Chat / Work / Codex surface markers plus light / dark theme data;
+- strict theme-pack schema, artwork re-encoding, hashes, import isolation, privacy disclosure, and invalid-package rejection;
+- transactional AI preview / apply / undo behavior, same-process and cross-process mutation locking, and failure rollback;
+- exact install / restore round-trip for saved TOML values while preserving unrelated values;
+- exact release-manifest checks that reject extra files, symlinks, and tampering;
+- empty-`HOME` recovery, isolated doctor checks, MCP stdio contracts, and plugin manifest contracts;
+- production guards for official app signature validation, loopback-only CDP ownership, and scoped quarantine removal.
 
-- Home at normal desktop size: banner crop is readable, text remains live, cards are not clipped, and composer does not overlap content.
-- Narrower window: quote/orbit decoration hides before covering essential controls.
-- Task route: background remains atmospheric, messages and output panels keep high contrast, and the composer remains reachable.
-- Selected image contains no fake interface controls or raster text intended to impersonate Codex.
-- Inspect sidebar selection, header, banner edges, cards, project label, composer buttons, scrollbars, focus outlines, dialogs, and menus.
+These isolated checks do not replace the live matrix below.
+
+## What the live verifier enforces
+
+- injected version is `1.0.0`, plugin CSS and decorative chrome are present, and decoration is non-interactive;
+- native sidebar and composer are visible and there is no horizontal document overflow;
+- product / surface markers are one of Chat, Work, or Codex and the native mode switch remains visible;
+- Chat has a visible native dialog and composer;
+- when a home route is present, the live banner is at least 280×120;
+- zero to six visible native suggestion cards are accepted because current ChatGPT builds may omit them;
+- the project selector is reported for manual inspection but is optional because its markup and availability vary by build.
+
+## Required live matrix
+
+Run Verify separately after manually selecting each current surface and appearance. Save distinct JSON results and screenshots; do not infer one cell from another.
+
+| Appearance | Chat | Work | Codex |
+| --- | --- | --- | --- |
+| Light | `pass: true` + screenshot | `pass: true` + screenshot | `pass: true` + screenshot |
+| Dark | `pass: true` + screenshot | `pass: true` + screenshot | `pass: true` + screenshot |
+
+For Work and Codex, inspect both the home route and one normal task page. For Chat, check its native composer, model picker, close action, and width-resize control. Also test a narrower window, menus, focus outlines, scrolling, attachments, and task interaction.
 
 ## Release signoff
 
 - Run `tests/run-tests.sh` successfully.
 - Install from a clean extracted copy with no global Node.js.
-- Complete install → live verify → reload verify → restore → reinstall.
-- Capture a real CDP screenshot and retain the verifier JSON.
-- Confirm `codesign --verify --deep --strict` still succeeds for the official Codex app.
-- Build ZIP and record SHA-256.
+- Complete install → live matrix → reload verify → restore → reinstall.
+- Confirm `codesign --verify --deep --strict /Applications/ChatGPT.app` succeeds before and after testing.
+- Confirm the official `.app`, `app.asar`, and signature were never modified.
+- Build the ZIP, publish its SHA-256 through a trusted release channel, extract the actual ZIP, and reverify its exact internal manifest.
+- Record any external blocker honestly. An invalid or modified local ChatGPT.app signature is a failed environment prerequisite, not a reason to weaken the guard.

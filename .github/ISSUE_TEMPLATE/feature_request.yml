@@ -1,15 +1,15 @@
 name: "Feature request / 功能建议"
-description: "Suggest an improvement for Codex Dream Skin / 为换肤工具提改进建议"
+description: "Suggest an improvement for Codex Skin Plugin / 为换肤工具提改进建议"
 title: "[Feature]: "
 labels: ["enhancement", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Share an idea that fits this project’s scope: **external theming** for Codex Desktop via loopback CDP — not API relays, not patching the official app.
-        欢迎提建议。本项目范围是：通过 **本机 CDP** 给 Codex 桌面端做 **外部换肤**，不包含中转配置、不修改官方安装包。
+        Share an idea that fits this project’s scope: **external theming** for the merged ChatGPT desktop app via loopback CDP — not API relays, not patching the official app.
+        欢迎提建议。本项目范围是：通过 **本机 CDP** 给合并后的 ChatGPT 桌面端做 **外部换肤**，不包含中转配置、不修改官方安装包。
 
-        Please check [README](https://github.com/Fei-Away/Codex-Dream-Skin/blob/main/README.md) and [CHANGELOG](https://github.com/Fei-Away/Codex-Dream-Skin/blob/main/macos/CHANGELOG.md) first.
+        Please check [README](https://github.com/CiE-XinYuChen/codex-skin-plugin/blob/main/README.md) and [CHANGELOG](https://github.com/CiE-XinYuChen/codex-skin-plugin/blob/main/macos/CHANGELOG.md) first.
         提交前可先看 README 与 CHANGELOG，避免重复已有能力。
 
   - type: dropdown
@@ -78,9 +78,9 @@ body:
       label: Scope check / 范围确认
       description: This helps filter out-of-scope requests / 帮助过滤超出项目范围的请求
       options:
-        - label: This is about theming / UX of Dream Skin, not API keys or model relays / 这是换肤或皮肤工具体验，不是 API / 中转配置
+        - label: This is about theming / UX of Codex Skin Plugin, not API keys or model relays / 这是换肤或皮肤工具体验，不是 API / 中转配置
           required: true
-        - label: I am not asking to modify official Codex binaries / asar / 我不是在要求修改官方 Codex 二进制或 asar
+        - label: I am not asking to modify official ChatGPT.app binaries / asar / 我不是在要求修改官方 ChatGPT.app 二进制或 asar
           required: true
 
   - type: textarea

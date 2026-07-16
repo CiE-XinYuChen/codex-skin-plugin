@@ -1,73 +1,44 @@
-# 宣传文案（可直接发）
+# Codex Skin Plugin 宣传文案
 
-仓库：https://github.com/Fei-Away/Codex-Dream-Skin
+以下内容只介绍项目本身，不包含赞助、广告、联盟链接或 API 中转推荐。
 
----
+## 一句话
 
-## 短版（朋友圈 / 群公告）
+**Codex Skin Plugin 1.0.0**：让合并后的 ChatGPT 桌面应用拥有真正可交互、可对话共创、可分享、可恢复的浅色与深色主题。
 
-Codex 也能「换皮肤」了。
+## 短文案
 
-不是整窗假截图，侧栏、卡片、输入框都还是真控件。  
-一张图一套主题：千玺、热巴、Miku、KUN、ENFP……你想要的样子自己配。
+- Chat、Work、Codex，一套视觉语言
+- 和 AI 聊几句，让 ChatGPT 自己设计 light / dark 主题
+- 先预览，再确认；随时撤销和 Restore
+- 主题可导出为数据型 `.codexskin`，不分享聊天记录
+- 不改官方 `.app`、`app.asar` 或代码签名
 
-本机注入，不改官方安装包，还能一键恢复。
+## 项目介绍
 
-开源地址：  
-https://github.com/Fei-Away/Codex-Dream-Skin
+**Codex Skin Plugin** 是为合并后的 ChatGPT 桌面应用设计的外部主题工具。
 
-感谢 Passion8 赞助：https://passion8.cc/register?aff=TuPe
+它保留原生侧栏、卡片、项目选择、对话与输入框的完整交互，只通过本机回环 CDP 增加主题样式和装饰层。Chat、ChatGPT Work 与 Codex 使用一致的视觉语言，并分别适配浅色和深色外观。
 
----
+你可以从一张图片开始，也可以在 ChatGPT / Codex 对话中描述心情和用途，让 AI 选择配色、排版和氛围。每个方案先在 Widget 中比较 Chat / Work / Codex 和 Light / Dark，只有明确确认后才会应用，并保留撤销点。
 
-## 中版（公众号 / 即刻 / 小红书）
+主题可以导出为 `.codexskin` 数据包。接收者先检查 SHA-256 和包内容，再导入主题库；导入不会自动应用。项目不会把聊天记录、本机路径、访问密钥、日志、备份或 AI rationale 放进分享包。
 
-标题可选：
+## 安全说明
 
-1. 我给 Codex 做了个皮肤商店：从人民的 AI 到初音未来  
-2. 写代码也能有爱豆同款桌面  
-3. Codex Dream Skin：不拆包，也能把官方界面变成你的
+- 只连接经过身份验证的 `127.0.0.1` CDP
+- 不修改官方应用、签名、`app.asar` 或 API 配置
+- 不关闭 Gatekeeper / SIP
+- 下载包先核对可信 SHA-256，再校验 exact manifest
+- quarantine 只在用户确认后从已验证包根局部移除
+- 图片元数据会被重编码清理，但像素中可见的人脸、文字或秘密仍需人工检查
 
-正文：
+## 发布说明模板
 
-还在用默认灰白 Codex？有点可惜。
+> Codex Skin Plugin 1.0.0 已发布。支持 Chat / Work / Codex、Light / Dark、AI 对话共创、`.codexskin` 主题分享和 Codex 插件部署。当前结构基线为 ChatGPT macOS 26.707.91948；官方应用升级后请先运行 Verify。
 
-**Codex Dream Skin** 是一套给 Codex 桌面端用的外部主题方案：  
-用本机 CDP 把样式和横幅「贴」上去，**不修改官方 `.app` / `app.asar`**，侧栏、建议卡、项目选择、输入框都是原生可点。
+## 边界
 
-你看到的热巴紫夜、千玺清透、Miku 蓝粉、KUN 黑金、ENFP 小宇宙……都是同一套能力换图 + 换色的结果。
-
-开源仓库（含效果图与安装脚本）：  
-https://github.com/Fei-Away/Codex-Dream-Skin
-
-想稳定接模型的话，可以走赞助方 Passion8（与换肤分开配置）：  
-https://passion8.cc/register?aff=TuPe
-
----
-
-## 长版钩子（发帖置顶）
-
-> 写代码的桌面，也可以有自己的皮肤。
-
-- 真交互，不是 P 一张假 UI  
-- 可换图、可恢复  
-- Mac / Windows 脚本都在仓库里  
-- 效果图直接看 README Gallery  
-
-👉 https://github.com/Fei-Away/Codex-Dream-Skin
-
----
-
-## 一句话 slogan
-
-- 给 Codex 换一张会呼吸的脸  
-- 一张图，一种心情  
-- 写代码，也要有氛围感  
-- 不拆包，也能全员爱豆版 Codex  
-
----
-
-## 注意（发的时候自己把关）
-
-效果图含公众人物 / IP 形象时，**仅作主题示意**。  
-二次商用或大规模传播前，请确认肖像与商标授权，避免纠纷。
+- 不承诺未经实机测试的未来 ChatGPT 版本兼容。
+- Windows 目录仍是 legacy 实现，暂未与 macOS 1.0.0 对齐。
+- 本项目是独立第三方项目，不代表 OpenAI，也不授予任何商标或第三方图片权利。

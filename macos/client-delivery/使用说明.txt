@@ -1,7 +1,11 @@
-Codex 主题编辑器 1.0.0
+Codex Skin Plugin 1.0.0
 
-推荐方式：把这个完整 ZIP、你喜欢的图片和“给 Codex 的部署提示词.md”一起发给自己的 Codex。
+推荐方式：把这个完整 ZIP、同名 .zip.sha256、可信发布页公布的 SHA-256、你喜欢的图片和“给 Codex 的部署提示词.md”一起发给自己的 Codex。解压前先核对 ZIP 哈希；sidecar 不是发布者签名。
 
-手动方式：双击“安装 Codex 主题编辑器.command”。安装完成后，桌面会出现启动、定制、验证和恢复四个入口。
+手动方式：双击“安装 Codex Skin Plugin.command”。安装完成后，桌面会出现启动、定制、AI 共创、验证和恢复五个入口。
 
-不要只复制图片或 CSS。隐藏目录 .codex-dream-skin-studio 是完整运行引擎，请勿删除。
+若 macOS 提示文件来自互联网，安装器会先校验发布清单，再询问是否只解除本项目目录的隔离标记。不会关闭 Gatekeeper，也不会修改 ChatGPT.app；也可右键安装器选择“打开”，或在“系统设置 → 隐私与安全性”中对该项目选择“仍要打开”。
+
+AI 共创会同时设计浅色与深色方案；先预览，再明确确认应用，并可撤销。Codex Plugin 通过 stdio 自动加载；连接 ChatGPT 开发者模式前请阅读引擎内 `ai-designer/README.md`，并使用 OpenAI Secure MCP Tunnel，不要公开本机 MCP。
+
+不要只复制图片或 CSS。隐藏目录 .codex-skin-plugin 是完整运行引擎，请勿删除。

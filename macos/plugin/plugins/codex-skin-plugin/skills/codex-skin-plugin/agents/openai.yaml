@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Skin Plugin"
+  short_description: "Safely deploy and manage ChatGPT desktop themes"
+  default_prompt: "Use $codex-skin-plugin to design, share, and safely apply a light/dark ChatGPT desktop theme."

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "codex-skin-plugin": {
+      "command": "/bin/bash",
+      "args": [
+        "./scripts/start-mcp-macos.sh"
+      ],
+      "cwd": "."
+    }
+  }
+}

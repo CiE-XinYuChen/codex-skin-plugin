@@ -3,7 +3,7 @@ import path from "node:path";
 
 const [mode, configPath, backupPath] = process.argv.slice(2);
 // Backup these keys so Restore can put them back. Do NOT force dark —
-// Dream Skin CSS auto-adapts to light/dark via data-dream-shell.
+// Codex Skin Plugin CSS auto-adapts to light/dark via the renderer shell marker.
 const settings = new Map([
   ["appearanceTheme", null],
   ["appearanceDarkCodeThemeId", null],
@@ -85,7 +85,7 @@ if (mode === "install") {
     const updated = content.slice(0, section.bodyStart) + body + content.slice(section.bodyEnd);
     await atomicWrite(configPath, updated, originalStat.mode & 0o777);
   }
-  console.log("Saved base-theme backup; left Codex appearanceTheme unchanged (skin auto-adapts light/dark).");
+  console.log("Saved base-theme backup; left ChatGPT appearanceTheme unchanged (skin auto-adapts light/dark).");
 } else {
   let backup;
   try {

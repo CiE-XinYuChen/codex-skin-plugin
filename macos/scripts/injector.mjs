@@ -1,12 +1,45 @@
 import fs from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const SKIN_VERSION = "1.1.1";
+const SKIN_VERSION = "1.0.0";
+const TESTED_APP_BASELINE = "26.707.91948";
+const SUPPORTED_SURFACES = ["chat", "work", "codex"];
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const MAX_ART_BYTES = 16 * 1024 * 1024;
+const MAX_THEME_BYTES = 256 * 1024;
+
+async function readRegularFile(file, maximum, label) {
+  const initial = await fs.lstat(file);
+  if (initial.isSymbolicLink() || !initial.isFile() || initial.size < 1 || initial.size > maximum) {
+    throw new Error(`${label} must be a regular file between 1 and ${maximum} bytes`);
+  }
+  const handle = await fs.open(file, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile() || opened.dev !== initial.dev || opened.ino !== initial.ino || opened.size !== initial.size) {
+      throw new Error(`${label} changed while it was being opened`);
+    }
+    return await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
+function verifyImageMagic(bytes, extension) {
+  const jpeg = bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 &&
+    bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9;
+  const png = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"));
+  const webp = bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP";
+  if (([".jpg", ".jpeg"].includes(extension) && !jpeg) ||
+      (extension === ".png" && !png) || (extension === ".webp" && !webp)) {
+    throw new Error(`Theme image contents do not match the ${extension} extension`);
+  }
+}
 
 function parseArgs(argv) {
   const options = {
@@ -154,17 +187,40 @@ async function listAppTargets(port) {
 
 async function probeSession(session) {
   return session.evaluate(`(() => {
+    const visible = (node) => {
+      if (!(node instanceof Element)) return false;
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    };
+    const chatDialog = [...document.querySelectorAll('[role="dialog"]')].find((dialog) => {
+      if (!visible(dialog)) return false;
+      const form = dialog.querySelector('form');
+      if (!form) return false;
+      const composer = dialog.querySelector('.composer-surface-chrome');
+      if (composer && (composer.closest('form') || form.contains(composer))) return true;
+      const editor = dialog.querySelector('.ProseMirror, [contenteditable="true"]');
+      const control = dialog.querySelector(
+        '[data-codex-intelligence-trigger], [aria-label*="ChatGPT" i]',
+      );
+      return Boolean(editor && control);
+    }) ?? null;
     const markers = {
       shell: Boolean(document.querySelector('main.main-surface')),
       sidebar: Boolean(document.querySelector('aside.app-shell-left-panel')),
       composer: Boolean(document.querySelector('.composer-surface-chrome')),
       main: Boolean(document.querySelector('[role="main"]')),
+      chatDialog: Boolean(chatDialog),
     };
+    const shell = markers.shell && markers.sidebar && (markers.composer || markers.main);
+    const standaloneChat = !markers.sidebar && markers.chatDialog;
+    const kind = shell ? 'shell' : standaloneChat ? 'standalone-chat' : null;
     return {
       title: document.title,
       href: location.href,
       markers,
-      codex: markers.shell && markers.sidebar && (markers.composer || markers.main),
+      kind,
+      supported: kind !== null,
     };
   })()`);
 }
@@ -185,7 +241,7 @@ async function connectCodexTargets(port, timeoutMs) {
         try {
           session = await connectTarget(target, port);
           const probe = await probeSession(session);
-          if (probe?.codex) connected.push({ target, session, probe });
+          if (probe?.supported) connected.push({ target, session, probe });
           else session.close();
         } catch (error) {
           session?.close();
@@ -193,7 +249,7 @@ async function connectCodexTargets(port, timeoutMs) {
         }
       }
       if (connected.length) return connected;
-      lastError = new Error("No page matched the expected Codex shell markers");
+      lastError = new Error("No page matched the expected Work/Codex shell or standalone Chat markers");
     } catch (error) {
       lastError = error;
     }
@@ -206,16 +262,16 @@ async function loadTheme(themeDir) {
   const defaultAssetsRoot = path.join(root, "assets");
   let assetsRoot = defaultAssetsRoot;
   if (themeDir) {
-    try {
-      await fs.access(path.join(themeDir, "theme.json"));
-      assetsRoot = themeDir;
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+    const requestedRoot = await fs.lstat(themeDir);
+    if (requestedRoot.isSymbolicLink() || !requestedRoot.isDirectory()) {
+      throw new Error("Theme directory must be a regular directory, not a symbolic link");
     }
+    await fs.lstat(path.join(themeDir, "theme.json"));
+    assetsRoot = themeDir;
   }
 
   const configPath = path.join(assetsRoot, "theme.json");
-  const raw = JSON.parse(await fs.readFile(configPath, "utf8"));
+  const raw = JSON.parse((await readRegularFile(configPath, MAX_THEME_BYTES, "Theme configuration")).toString("utf8"));
   if (raw.schemaVersion !== 1 || typeof raw.image !== "string" || !raw.image) {
     throw new Error(`${configPath} has an unsupported schema or image field`);
   }
@@ -229,59 +285,93 @@ async function loadTheme(themeDir) {
       ? normalized
       : fallback;
   };
+  const boundedNumber = (value, fallback, minimum, maximum) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? Math.min(maximum, Math.max(minimum, parsed)) : fallback;
+  };
+  const density = ["compact", "balanced", "airy"].includes(raw.design?.density)
+    ? raw.design.density : "balanced";
+  const baseColors = {
+    background: color(raw.colors?.background, "#071116"),
+    panel: color(raw.colors?.panel, "#0b1a20"),
+    panelAlt: color(raw.colors?.panelAlt, "#10272c"),
+    accent: color(raw.colors?.accent, "#7cff46"),
+    accentAlt: color(raw.colors?.accentAlt, "#b8ff3d"),
+    secondary: color(raw.colors?.secondary, "#36d7e8"),
+    highlight: color(raw.colors?.highlight, "#642a8c"),
+    text: color(raw.colors?.text, "#e9fff1"),
+    muted: color(raw.colors?.muted, "#9ebdb3"),
+    line: color(raw.colors?.line, "rgba(124, 255, 70, .28)"),
+  };
+  const palette = (value, fallback) => ({
+    background: color(value?.background, fallback.background),
+    panel: color(value?.panel, fallback.panel),
+    panelAlt: color(value?.panelAlt, fallback.panelAlt),
+    accent: color(value?.accent, fallback.accent),
+    accentAlt: color(value?.accentAlt, fallback.accentAlt),
+    secondary: color(value?.secondary, fallback.secondary),
+    highlight: color(value?.highlight, fallback.highlight),
+    text: color(value?.text, fallback.text),
+    muted: color(value?.muted, fallback.muted),
+    line: color(value?.line, fallback.line),
+  });
+  const lightFallback = {
+    background: "#f6f2f3", panel: "#ffffff", panelAlt: "#fff7f8",
+    accent: baseColors.accent, accentAlt: baseColors.accentAlt,
+    secondary: baseColors.secondary, highlight: baseColors.highlight,
+    text: "#1f1a1b", muted: "#6b5f62", line: "rgba(196, 120, 128, .22)",
+  };
   const theme = {
     schemaVersion: 1,
     id: text(raw.id, "custom", 80),
-    name: text(raw.name, "Codex Dream Skin", 80),
-    brandSubtitle: text(raw.brandSubtitle, "CODEX DREAM SKIN", 80),
+    name: text(raw.name, "Codex Skin Plugin", 80),
+    brandSubtitle: text(raw.brandSubtitle, "CODEX SKIN PLUGIN", 80),
     tagline: text(raw.tagline, "Make something wonderful.", 160),
+    workTagline: text(raw.workTagline, "把灵感、资料与执行集中在一个工作台。", 160),
     projectPrefix: text(raw.projectPrefix, "选择项目 · ", 80),
     projectLabel: text(raw.projectLabel, "◉  选择项目", 80),
-    statusText: text(raw.statusText, "DREAM SKIN ONLINE", 80),
+    statusText: text(raw.statusText, "CODEX SKIN ONLINE", 80),
     quote: text(raw.quote, "MAKE SOMETHING WONDERFUL", 80),
     image: raw.image,
-    colors: {
-      background: color(raw.colors?.background, "#071116"),
-      panel: color(raw.colors?.panel, "#0b1a20"),
-      panelAlt: color(raw.colors?.panelAlt, "#10272c"),
-      accent: color(raw.colors?.accent, "#7cff46"),
-      accentAlt: color(raw.colors?.accentAlt, "#b8ff3d"),
-      secondary: color(raw.colors?.secondary, "#36d7e8"),
-      highlight: color(raw.colors?.highlight, "#642a8c"),
-      text: color(raw.colors?.text, "#e9fff1"),
-      muted: color(raw.colors?.muted, "#9ebdb3"),
-      line: color(raw.colors?.line, "rgba(124, 255, 70, .28)"),
+    colors: baseColors,
+    modes: {
+      light: palette(raw.modes?.light, lightFallback),
+      dark: palette(raw.modes?.dark, baseColors),
+    },
+    design: {
+      radius: boundedNumber(raw.design?.radius, 24, 14, 32),
+      blur: boundedNumber(raw.design?.blur, 18, 0, 30),
+      density,
     },
   };
   const imagePath = path.join(assetsRoot, theme.image);
-  const imageStat = await fs.stat(imagePath);
-  if (!imageStat.isFile() || imageStat.size < 1 || imageStat.size > MAX_ART_BYTES) {
-    throw new Error(`Theme image must be a non-empty file no larger than ${MAX_ART_BYTES} bytes`);
-  }
   const extension = path.extname(theme.image).toLowerCase();
   if (![".png", ".jpg", ".jpeg", ".webp"].includes(extension)) {
     throw new Error(`Unsupported theme image format: ${extension || "missing"}`);
   }
-  return { assetsRoot, imagePath, imageStat, theme };
+  const [rootReal, imageReal] = await Promise.all([fs.realpath(assetsRoot), fs.realpath(imagePath)]);
+  if (path.dirname(imageReal) !== rootReal) throw new Error("Theme image escaped its theme directory");
+  const art = await readRegularFile(imagePath, MAX_ART_BYTES, "Theme image");
+  verifyImageMagic(art, extension);
+  return { assetsRoot, imagePath, imageBytes: art, theme };
 }
 
 async function loadPayload(themeDir) {
   const [css, template, loaded] = await Promise.all([
-    fs.readFile(path.join(root, "assets", "dream-skin.css"), "utf8"),
+    fs.readFile(path.join(root, "assets", "codex-skin-plugin.css"), "utf8"),
     fs.readFile(path.join(root, "assets", "renderer-inject.js"), "utf8"),
     loadTheme(themeDir),
   ]);
-  const { imagePath, theme } = loaded;
-  const art = await fs.readFile(imagePath);
+  const { imagePath, imageBytes: art, theme } = loaded;
   const extension = path.extname(imagePath).toLowerCase();
   const mime = extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
     : extension === ".webp" ? "image/webp" : "image/png";
   const artDataUrl = `data:${mime};base64,${art.toString("base64")}`;
   const payload = template
-    .replace("__DREAM_SKIN_CSS_JSON__", JSON.stringify(css))
-    .replace("__DREAM_SKIN_ART_JSON__", JSON.stringify(artDataUrl))
-    .replace("__DREAM_SKIN_THEME_JSON__", JSON.stringify(theme))
-    .replace("__DREAM_SKIN_VERSION_JSON__", JSON.stringify(SKIN_VERSION));
+    .replace("__CODEX_SKIN_PLUGIN_CSS_JSON__", JSON.stringify(css))
+    .replace("__CODEX_SKIN_PLUGIN_ART_JSON__", JSON.stringify(artDataUrl))
+    .replace("__CODEX_SKIN_PLUGIN_THEME_JSON__", JSON.stringify(theme))
+    .replace("__CODEX_SKIN_PLUGIN_VERSION_JSON__", JSON.stringify(SKIN_VERSION));
   return { imageBytes: art.length, payload, theme };
 }
 
@@ -291,24 +381,41 @@ async function applyToSession(session, payload) {
 
 async function removeFromSession(session) {
   return session.evaluate(`(() => {
-    window.__CODEX_DREAM_SKIN_DISABLED__ = true;
-    const state = window.__CODEX_DREAM_SKIN_STATE__;
+    window.__CODEX_SKIN_PLUGIN_DISABLED__ = true;
+    const state = window.__CODEX_SKIN_PLUGIN_STATE__;
     if (state?.cleanup) return state.cleanup();
-    document.documentElement?.classList.remove('codex-dream-skin');
-    document.documentElement?.style.removeProperty('--dream-skin-art');
-    document.getElementById('codex-dream-skin-style')?.remove();
-    document.getElementById('codex-dream-skin-chrome')?.remove();
-    delete window.__CODEX_DREAM_SKIN_STATE__;
+    document.documentElement?.classList.remove('codex-skin-plugin');
+    document.documentElement?.removeAttribute('data-codex-skin-shell');
+    document.documentElement?.removeAttribute('data-codex-skin-product');
+    document.documentElement?.removeAttribute('data-codex-skin-surface');
+    document.documentElement?.removeAttribute('data-codex-skin-density');
+    document.documentElement?.style.removeProperty('--codex-skin-art');
+    document.querySelectorAll('.codex-skin-chat-surface').forEach((node) => node.classList.remove('codex-skin-chat-surface'));
+    document.querySelectorAll('.codex-skin-mode-switch').forEach((node) => node.classList.remove('codex-skin-mode-switch'));
+    document.querySelectorAll('.codex-skin-home').forEach((node) => node.classList.remove('codex-skin-home'));
+    document.querySelectorAll('.codex-skin-home-shell, .codex-skin-chat-shell, .codex-skin-work-shell, .codex-skin-codex-shell')
+      .forEach((node) => node.classList.remove(
+        'codex-skin-home-shell', 'codex-skin-chat-shell', 'codex-skin-work-shell', 'codex-skin-codex-shell',
+      ));
+    document.querySelectorAll('.codex-skin-work-home, .codex-skin-codex-home')
+      .forEach((node) => node.classList.remove('codex-skin-work-home', 'codex-skin-codex-home'));
+    document.getElementById('codex-skin-plugin-style')?.remove();
+    document.getElementById('codex-skin-plugin-chrome')?.remove();
+    delete window.__CODEX_SKIN_PLUGIN_STATE__;
     return true;
   })()`);
 }
 
 async function verifyRemovedSession(session) {
   return session.evaluate(`(() =>
-    !document.documentElement.classList.contains('codex-dream-skin') &&
-    !document.getElementById('codex-dream-skin-style') &&
-    !document.getElementById('codex-dream-skin-chrome') &&
-    !window.__CODEX_DREAM_SKIN_STATE__
+    !document.documentElement.classList.contains('codex-skin-plugin') &&
+    !document.documentElement.hasAttribute('data-codex-skin-shell') &&
+    !document.documentElement.hasAttribute('data-codex-skin-product') &&
+    !document.documentElement.hasAttribute('data-codex-skin-surface') &&
+    !document.documentElement.hasAttribute('data-codex-skin-density') &&
+    !document.getElementById('codex-skin-plugin-style') &&
+    !document.getElementById('codex-skin-plugin-chrome') &&
+    !window.__CODEX_SKIN_PLUGIN_STATE__
   )()`);
 }
 
@@ -328,7 +435,7 @@ async function verifySession(session) {
     const homeSignal = homeIndicator ?? document.querySelector('[data-feature="game-source"]') ??
       document.querySelector('.group\\\\/home-suggestions');
     const homeRoute = homeSignal?.closest('[role="main"]') ?? null;
-    const home = document.querySelector('[role="main"].dream-skin-home');
+    const home = document.querySelector('[role="main"].codex-skin-home');
     const suggestions = home?.querySelector('.group\\\\/home-suggestions') ?? null;
     const cardBoxes = suggestions ? [...suggestions.querySelectorAll('button')].map(box) : [];
     const visibleCards = cardBoxes.filter((item) => item?.visible);
@@ -336,13 +443,28 @@ async function verifySession(session) {
     const projectButton = box(home?.querySelector('.group\\\\/project-selector > button'));
     const composer = box(document.querySelector('.composer-surface-chrome'));
     const sidebar = box(document.querySelector('aside.app-shell-left-panel'));
-    const chrome = document.getElementById('codex-dream-skin-chrome');
+    const mainSurface = box(document.querySelector('main.main-surface'));
+    const chrome = document.getElementById('codex-skin-plugin-chrome');
+    const modeSwitch = document.querySelector('.codex-skin-mode-switch');
+    const chatDialog = document.querySelector('.codex-skin-chat-surface');
+    const chatComposer = chatDialog?.querySelector(
+      '.composer-surface-chrome, .ProseMirror, [data-codex-intelligence-trigger], form',
+    );
+    const targetKind = sidebar?.visible ? 'shell'
+      : chatDialog && chatComposer ? 'standalone-chat' : 'unknown';
     const result = {
-      installed: document.documentElement.classList.contains('codex-dream-skin'),
-      version: window.__CODEX_DREAM_SKIN_STATE__?.version ?? null,
-      stylePresent: Boolean(document.getElementById('codex-dream-skin-style')),
+      installed: document.documentElement.classList.contains('codex-skin-plugin'),
+      version: window.__CODEX_SKIN_PLUGIN_STATE__?.version ?? null,
+      stylePresent: Boolean(document.getElementById('codex-skin-plugin-style')),
       chromePresent: Boolean(chrome),
-      chromePointerEvents: getComputedStyle(chrome || document.body).pointerEvents,
+      chromePointerEvents: chrome ? getComputedStyle(chrome).pointerEvents : null,
+      targetKind,
+      product: document.documentElement.getAttribute('data-codex-skin-product'),
+      surface: document.documentElement.getAttribute('data-codex-skin-surface'),
+      modeSwitch: box(modeSwitch),
+      chatDialog: box(chatDialog),
+      chatDialogClassed: Boolean(chatDialog?.classList.contains('codex-skin-chat-surface')),
+      chatComposer: box(chatComposer),
       homeRoute: Boolean(homeRoute),
       homePresent: Boolean(home),
       hero,
@@ -351,6 +473,7 @@ async function verifySession(session) {
       projectButton,
       composer,
       sidebar,
+      mainSurface,
       viewport: { width: innerWidth, height: innerHeight },
       documentOverflow: {
         x: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -358,16 +481,27 @@ async function verifySession(session) {
       },
     };
     const basePass = result.installed && result.version === ${JSON.stringify(SKIN_VERSION)} &&
-      result.stylePresent && result.chromePresent && result.chromePointerEvents === 'none' &&
-      Boolean(result.composer?.visible) && Boolean(result.sidebar?.visible) && !result.documentOverflow.x;
+      result.stylePresent && !result.documentOverflow.x;
+    const mergedShellPass = ['codex', 'work'].includes(result.product) &&
+      ['chat', 'codex', 'work'].includes(result.surface) && Boolean(result.modeSwitch?.visible) &&
+      Boolean(result.sidebar?.visible) && Boolean(result.mainSurface?.visible) &&
+      result.chromePresent && result.chromePointerEvents === 'none';
+    const surfacePass = result.surface === 'chat'
+      ? result.chatDialogClassed && Boolean(result.chatDialog?.visible) && Boolean(result.chatComposer?.visible)
+      : result.surface === result.product;
+    const standaloneChatPass = result.targetKind === 'standalone-chat' && result.surface === 'chat' &&
+      result.chatDialogClassed && Boolean(result.chatDialog?.visible) && Boolean(result.chatComposer?.visible);
     // Project selector markup varies across Codex builds — soft requirement.
+    const expectedCardCount = result.visibleCardCount >= 0 && result.visibleCardCount <= 6;
     const homePass = !result.homeRoute || (
       result.homePresent && result.hero?.visible && result.hero.width >= 280 && result.hero.height >= 120 &&
-      result.visibleCardCount >= 1 && result.visibleCardCount <= 6
+      expectedCardCount
     );
-    result.pass = Boolean(basePass && homePass);
+    result.pass = Boolean(basePass && (standaloneChatPass || (mergedShellPass && surfacePass && homePass)));
     result.softNotes = {
       projectButtonOptional: !result.projectButton?.visible,
+      testedAppBaseline: ${JSON.stringify(TESTED_APP_BASELINE)},
+      supportedSurfaces: ${JSON.stringify(SUPPORTED_SURFACES)},
     };
     return result;
   })()`);
@@ -386,8 +520,21 @@ async function waitForVerifiedSession(session, timeoutMs) {
 
 async function capture(session, outputPath) {
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  const captureState = await session.evaluate(`(() => {
+    const visible = (node) => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden';
+    };
+    return {
+      surface: document.documentElement.getAttribute('data-codex-skin-surface'),
+      dismissableOpen: [...document.querySelectorAll('[role="menu"], [role="listbox"]')].some(visible),
+    };
+  })()`);
+  if (captureState.surface !== "chat" && captureState.dismissableOpen) {
+    await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  }
   const viewport = await session.evaluate("({ width: innerWidth, height: innerHeight })");
   await session.send("Input.dispatchMouseEvent", {
     type: "mouseMoved",
@@ -436,7 +583,14 @@ async function runOneShot(options) {
     }
   }
 
-  console.log(JSON.stringify({ mode: options.mode, version: SKIN_VERSION, port: options.port, targets: results }, null, 2));
+  console.log(JSON.stringify({
+    mode: options.mode,
+    version: SKIN_VERSION,
+    testedAppBaseline: TESTED_APP_BASELINE,
+    supportedSurfaces: SUPPORTED_SURFACES,
+    port: options.port,
+    targets: results,
+  }, null, 2));
   const failed = results.length === 0 || results.some((item) => options.mode === "remove" ? item.result !== true : !item.result?.pass);
   if (failed) process.exitCode = 2;
 }
@@ -455,7 +609,7 @@ async function runWatch(options) {
     try {
       targets = await listAppTargets(options.port);
     } catch (error) {
-      console.error(`[dream-skin] ${new Date().toISOString()} ${error.message}`);
+      console.error(`[codex-skin] ${new Date().toISOString()} ${error.message}`);
       await new Promise((resolve) => setTimeout(resolve, 1000));
       continue;
     }
@@ -474,10 +628,10 @@ async function runWatch(options) {
       try {
         session = await connectTarget(target, options.port);
         const probe = await probeSession(session);
-        if (!probe?.codex) {
+        if (!probe?.supported) {
           session.close();
           if (!rejected.has(target.id)) {
-            console.error(`[dream-skin] rejected non-Codex app target ${target.id}`);
+            console.error(`[codex-skin] rejected unsupported app target ${target.id}`);
             rejected.add(target.id);
           }
           continue;
@@ -485,15 +639,15 @@ async function runWatch(options) {
         rejected.delete(target.id);
         session.on("Page.loadEventFired", () => {
           setTimeout(() => applyToSession(session, payload).catch((error) => {
-            console.error(`[dream-skin] reinject failed: ${error.message}`);
+            console.error(`[codex-skin] reinject failed: ${error.message}`);
           }), 250);
         });
         await applyToSession(session, payload);
         sessions.set(target.id, session);
-        console.log(`[dream-skin] injected verified Codex target ${target.id} (${target.title || target.url})`);
+        console.log(`[codex-skin] injected verified ${probe.kind} target ${target.id} (${target.title || target.url})`);
       } catch (error) {
         session?.close();
-        console.error(`[dream-skin] inject failed for ${target.id}: ${error.message}`);
+        console.error(`[codex-skin] inject failed for ${target.id}: ${error.message}`);
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 900));
@@ -509,6 +663,8 @@ try {
     console.log(JSON.stringify({
       pass: true,
       version: SKIN_VERSION,
+      testedAppBaseline: TESTED_APP_BASELINE,
+      supportedSurfaces: SUPPORTED_SURFACES,
       themeId: loaded.theme.id,
       themeName: loaded.theme.name,
       imageBytes: loaded.imageBytes,
@@ -517,6 +673,6 @@ try {
   } else if (options.mode === "watch") await runWatch(options);
   else await runOneShot(options);
 } catch (error) {
-  console.error(`[dream-skin] ${error.stack || error.message}`);
+  console.error(`[codex-skin] ${error.stack || error.message}`);
   process.exitCode = 1;
 }

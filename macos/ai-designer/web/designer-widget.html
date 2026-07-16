@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Codex Skin AI Designer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --host-bg: #f7f7f8;
+      --host-card: rgba(255,255,255,.92);
+      --host-text: #1f2025;
+      --host-muted: #6c6f78;
+      --host-line: rgba(22,24,30,.09);
+      --host-shadow: 0 18px 50px rgba(20,24,34,.10);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    }
+    :root[data-host-theme="dark"] {
+      --host-bg: #17181c;
+      --host-card: rgba(31,33,39,.94);
+      --host-text: #f3f3f5;
+      --host-muted: #a8a9b0;
+      --host-line: rgba(255,255,255,.10);
+      --host-shadow: 0 22px 60px rgba(0,0,0,.30);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--host-text); background: transparent; }
+    button { font: inherit; }
+    .studio {
+      width: min(100%, 860px);
+      margin: 0 auto;
+      overflow: hidden;
+      border: 1px solid var(--host-line);
+      border-radius: 24px;
+      background: var(--host-card);
+      box-shadow: var(--host-shadow);
+      backdrop-filter: blur(22px) saturate(118%);
+    }
+    .studio-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 17px 18px 14px;
+      border-bottom: 1px solid var(--host-line);
+    }
+    .identity { display: flex; align-items: center; min-width: 0; gap: 11px; }
+    .mark {
+      width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: conic-gradient(from 210deg, #ff7589, #8c7cff, #70d7dc, #ff7589);
+      box-shadow: 0 7px 20px rgba(113,92,196,.20);
+    }
+    .mark::after { content: ""; width: 15px; height: 15px; border: 4px solid white; border-radius: 50%; }
+    .identity h1 { margin: 0; font-size: 15px; line-height: 1.25; letter-spacing: -.01em; }
+    .identity p { margin: 2px 0 0; color: var(--host-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+      padding: 6px 9px; border: 1px solid var(--host-line); border-radius: 999px;
+      color: var(--host-muted); font-size: 10px; font-weight: 650; letter-spacing: .04em;
+    }
+    .status i { width: 6px; height: 6px; border-radius: 50%; background: #53c783; box-shadow: 0 0 8px rgba(83,199,131,.55); }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 18px;
+    }
+    .segmented { display: inline-flex; padding: 3px; border-radius: 11px; background: color-mix(in srgb, var(--host-text) 6%, transparent); }
+    .segmented button {
+      min-height: 28px; padding: 5px 10px; border: 0; border-radius: 8px;
+      color: var(--host-muted); background: transparent; cursor: pointer; font-size: 11px; font-weight: 650;
+    }
+    .segmented button[aria-selected="true"] { color: var(--host-text); background: var(--host-card); box-shadow: 0 2px 8px rgba(20,24,34,.08); }
+    .canvas { padding: 0 18px 15px; }
+    .preview {
+      --p-bg: #f6f3f4; --p-panel: #fff; --p-panel-alt: #fff7f8;
+      --p-accent: #e25563; --p-accent-alt: #ff8a9a; --p-secondary: #6f7de8;
+      --p-highlight: #9a5fb5; --p-text: #2b2224; --p-muted: #8a7a7d;
+      --p-mode: var(--p-accent); --p-mode-2: var(--p-accent-alt); --radius: 22px; --glass: 18px;
+      position: relative; isolation: isolate; min-height: 390px; overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--p-mode) 25%, transparent);
+      border-radius: 20px; color: var(--p-text);
+      background:
+        radial-gradient(circle at 86% 5%, color-mix(in srgb, var(--p-highlight) 20%, transparent), transparent 30%),
+        linear-gradient(145deg, var(--p-bg), color-mix(in srgb, var(--p-panel-alt) 88%, var(--p-bg)));
+      box-shadow: 0 16px 45px color-mix(in srgb, var(--p-mode) 10%, transparent);
+      transition: color .2s ease, background .2s ease, border-color .2s ease;
+    }
+    .preview[data-surface="work"] { --p-mode: var(--p-secondary); --p-mode-2: var(--p-highlight); }
+    .preview[data-surface="chat"] { --p-mode: var(--p-highlight); --p-mode-2: var(--p-secondary); }
+    .mini-shell { display: grid; grid-template-columns: 156px minmax(0,1fr); min-height: 390px; }
+    .mini-sidebar {
+      position: relative; z-index: 1; padding: 13px 11px;
+      border-right: 1px solid color-mix(in srgb, var(--p-text) 9%, transparent);
+      border-radius: 0 calc(var(--radius) - 3px) calc(var(--radius) - 3px) 0;
+      background: color-mix(in srgb, var(--p-panel) 88%, transparent);
+      backdrop-filter: blur(var(--glass));
+    }
+    .mini-mode { display: flex; align-items: center; gap: 7px; margin: 0 5px 13px; font-size: 12px; font-weight: 760; }
+    .mini-mode i { width: 7px; height: 7px; border-radius: 50%; background: var(--p-mode); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-mode) 12%, transparent); }
+    .mini-row { display: flex; align-items: center; gap: 8px; height: 27px; margin: 2px 0; padding: 0 8px; border-radius: 8px; color: var(--p-muted); font-size: 9px; }
+    .mini-row::before { content: ""; width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 3px; opacity: .75; }
+    .mini-row.active { color: var(--p-text); background: color-mix(in srgb, var(--p-mode) 12%, transparent); box-shadow: inset 2px 0 var(--p-mode); }
+    .mini-label { margin: 14px 8px 5px; color: var(--p-muted); font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+    .mini-project { height: 24px; margin: 3px 1px; border-radius: 7px; background: color-mix(in srgb, var(--p-text) 4%, transparent); }
+    .mini-main { position: relative; min-width: 0; padding: 43px 20px 18px; }
+    .mini-topbar {
+      position: absolute; inset: 0 0 auto; height: 36px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; border-bottom: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent);
+      background: color-mix(in srgb, var(--p-panel) 78%, transparent); backdrop-filter: blur(var(--glass));
+    }
+    .mini-brand { display: flex; align-items: center; gap: 7px; color: var(--p-mode); font-size: 9px; font-weight: 760; letter-spacing: .04em; }
+    .mini-brand::before { content: ""; width: 15px; height: 15px; border: 1px solid var(--p-mode); border-radius: 50%; box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--p-mode) 13%, transparent); }
+    .mini-online { color: var(--p-muted); font: 650 7px/1 ui-monospace, monospace; letter-spacing: .12em; }
+    .hero {
+      position: relative; min-height: 150px; overflow: hidden; padding: 29px 27px;
+      border: 1px solid color-mix(in srgb, var(--p-mode) 28%, transparent); border-radius: var(--radius);
+      background:
+        linear-gradient(100deg, color-mix(in srgb, var(--p-bg) 94%, transparent) 0 34%, color-mix(in srgb, var(--p-bg) 20%, transparent) 68%, transparent),
+        radial-gradient(circle at 80% 42%, color-mix(in srgb, var(--p-mode) 45%, transparent), transparent 22%),
+        linear-gradient(135deg, color-mix(in srgb, var(--p-highlight) 60%, var(--p-bg)), color-mix(in srgb, var(--p-accent) 55%, var(--p-panel)));
+      box-shadow: 0 14px 34px color-mix(in srgb, var(--p-mode) 14%, transparent);
+    }
+    .hero::after { content: ""; position: absolute; right: 10%; top: 23%; width: 94px; height: 94px; border-radius: 50%; border: 1px solid color-mix(in srgb, white 48%, transparent); box-shadow: 0 0 40px color-mix(in srgb, var(--p-mode) 32%, transparent), inset 0 0 30px color-mix(in srgb, white 12%, transparent); }
+    .hero-copy { position: relative; z-index: 1; width: min(58%,330px); }
+    .hero-kicker { color: var(--p-mode); font: 750 8px/1 ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+    .hero h2 { margin: 12px 0 8px; color: var(--p-text); font-size: clamp(16px,3.2vw,24px); line-height: 1.1; letter-spacing: -.03em; }
+    .hero p { margin: 0; color: var(--p-muted); font-size: 9px; line-height: 1.55; }
+    .mini-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; margin: 11px 4px 64px; }
+    .mini-card { height: 49px; padding: 9px; border: 1px solid color-mix(in srgb, var(--p-mode) 12%, transparent); border-radius: calc(var(--radius) - 7px); background: color-mix(in srgb, var(--p-panel) 78%, transparent); backdrop-filter: blur(var(--glass)); }
+    .mini-card i { display: block; width: 14px; height: 14px; margin-bottom: 5px; border-radius: 5px; background: linear-gradient(135deg,var(--p-mode-2),var(--p-mode)); }
+    .mini-card span { display: block; width: 62%; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--p-text) 22%, transparent); }
+    .composer {
+      position: absolute; left: 35px; right: 35px; bottom: 16px; height: 54px; padding: 11px 14px;
+      border: 1px solid color-mix(in srgb, var(--p-mode) 19%, transparent); border-radius: var(--radius);
+      background: color-mix(in srgb, var(--p-panel) 88%, transparent); backdrop-filter: blur(var(--glass));
+      box-shadow: 0 12px 28px color-mix(in srgb, var(--p-mode) 11%, transparent);
+    }
+    .composer::before { content: "Ask anything"; color: var(--p-muted); font-size: 9px; }
+    .composer::after { content: "↑"; position: absolute; right: 10px; bottom: 9px; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; color: white; background: linear-gradient(135deg,var(--p-mode-2),var(--p-mode)); font-size: 12px; }
+    .chat-panel {
+      display: none; position: absolute; z-index: 5; top: 38px; right: 10px; bottom: 12px; width: min(63%,390px); overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--p-mode) 24%, transparent); border-radius: var(--radius);
+      background:
+        linear-gradient(180deg, color-mix(in srgb, var(--p-panel) 10%, transparent), color-mix(in srgb, var(--p-panel) 96%, transparent) 44%),
+        linear-gradient(135deg, color-mix(in srgb, var(--p-highlight) 58%, var(--p-bg)), color-mix(in srgb, var(--p-accent) 55%, var(--p-panel)));
+      box-shadow: 0 24px 55px color-mix(in srgb, var(--p-text) 22%, transparent); backdrop-filter: blur(calc(var(--glass) + 3px));
+    }
+    .preview[data-surface="chat"] .chat-panel { display: block; }
+    .preview[data-surface="chat"] .mini-main > :not(.mini-topbar):not(.chat-panel) { filter: blur(1.4px) saturate(.8); opacity: .42; }
+    .chat-head { padding: 18px; color: var(--p-text); font-size: 11px; font-weight: 700; }
+    .chat-head small { float: right; color: var(--p-muted); font: 700 7px/1 ui-monospace,monospace; letter-spacing: .12em; }
+    .chat-empty { position: absolute; inset: 44px 0 58px; border-top: 1px solid color-mix(in srgb, var(--p-text) 6%, transparent); background: color-mix(in srgb, var(--p-panel) 88%, transparent); }
+    .chat-compose { position: absolute; left: 10px; right: 10px; bottom: 9px; height: 40px; padding: 13px; border: 1px solid color-mix(in srgb, var(--p-mode) 15%, transparent); border-radius: calc(var(--radius) - 6px); color: var(--p-muted); background: color-mix(in srgb, var(--p-panel) 92%, transparent); font-size: 8px; }
+    .detail-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(220px,.85fr); gap: 14px; padding: 2px 18px 17px; }
+    .detail-card { min-width: 0; padding: 14px; border: 1px solid var(--host-line); border-radius: 16px; background: color-mix(in srgb, var(--host-text) 2.5%, transparent); }
+    .detail-card h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .01em; }
+    .design-summary { margin: 0; color: var(--host-muted); font-size: 11px; line-height: 1.6; }
+    .tokens { display: grid; grid-template-columns: repeat(5,1fr); gap: 7px; }
+    .swatch { min-width: 0; }
+    .swatch i { display: block; height: 25px; border-radius: 7px; border: 1px solid rgba(127,127,127,.14); }
+    .swatch span { display: block; margin-top: 4px; color: var(--host-muted); font: 650 7px/1.2 ui-monospace,monospace; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 18px 18px; }
+    .actions button { min-height: 34px; padding: 8px 12px; border: 1px solid var(--host-line); border-radius: 10px; color: var(--host-text); background: transparent; cursor: pointer; font-size: 11px; font-weight: 680; }
+    .actions button:hover { background: color-mix(in srgb, var(--host-text) 5%, transparent); }
+    .actions .primary { color: white; border-color: transparent; background: linear-gradient(135deg,#8c7cff,#e35f79); box-shadow: 0 8px 20px rgba(127,91,190,.22); }
+    .actions .primary:hover { filter: brightness(1.04); }
+    .actions button:disabled { cursor: wait; opacity: .55; }
+    .empty { padding: 54px 22px; text-align: center; color: var(--host-muted); }
+    .empty h2 { margin: 0 0 8px; color: var(--host-text); font-size: 16px; }
+    .empty p { margin: 0 auto; max-width: 520px; font-size: 12px; line-height: 1.6; }
+    .notice { display: none; margin: 0 18px 14px; padding: 9px 11px; border-radius: 10px; color: var(--host-muted); background: color-mix(in srgb, #e6a23c 13%, transparent); font-size: 10px; line-height: 1.45; }
+    .notice.visible { display: block; }
+    @media (max-width: 650px) {
+      .studio { border-radius: 18px; }
+      .status { display: none; }
+      .toolbar { align-items: flex-start; }
+      .mini-shell { grid-template-columns: 105px minmax(0,1fr); }
+      .mini-sidebar { padding-inline: 7px; }
+      .mini-row { font-size: 0; }
+      .hero { padding: 22px 18px; }
+      .hero-copy { width: 72%; }
+      .mini-main { padding-inline: 11px; }
+      .composer { left: 20px; right: 20px; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .chat-panel { width: calc(100% - 12px); }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <main class="studio">
+    <header class="studio-header">
+      <div class="identity">
+        <span class="mark" aria-hidden="true"></span>
+        <div><h1 id="theme-name">Codex Skin AI Designer</h1><p id="theme-mood">等待 AI 的主题提案</p></div>
+      </div>
+      <span class="status"><i></i><span>LOCAL · REVERSIBLE</span></span>
+    </header>
+    <div id="designer-content" class="empty">
+      <h2>还没有主题预览</h2>
+      <p>先让 AI 调用主题预览工具。它会同时设计浅色和深色方案，再在这里比较 Chat、Work 与 Codex。</p>
+    </div>
+  </main>
+  <script type="module">
+    const state = { data: null, mode: "auto", surface: "codex", busy: false };
+    const root = document.documentElement;
+    const container = document.getElementById("designer-content");
+    const title = document.getElementById("theme-name");
+    const mood = document.getElementById("theme-mood");
+    const hostWindow = window.parent;
+    let rpcId = 1;
+    const pending = new Map();
+
+    function postToHost(message) {
+      // MCP Apps widgets can run in sandboxed/opaque origins and in multiple
+      // trusted hosts, so the standard bridge uses "*" for targetOrigin. Pin
+      // the window object instead: every inbound message below must come from
+      // this exact parent, and handlers accept only expected JSON-RPC shapes.
+      hostWindow.postMessage(message, "*");
+    }
+
+    const hostTheme = () => window.openai?.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const syncHostTheme = () => { root.dataset.hostTheme = hostTheme(); renderPreviewMode(); };
+    syncHostTheme();
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncHostTheme);
+    setInterval(syncHostTheme, 1500);
+
+    function rpc(method, params) {
+      const id = rpcId++;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        postToHost({ jsonrpc: "2.0", id, method, params });
+        setTimeout(() => {
+          if (!pending.has(id)) return;
+          pending.delete(id);
+          reject(new Error("ChatGPT host did not answer the widget request."));
+        }, 20000);
+      });
+    }
+
+    function structured(result) {
+      return result?.structuredContent || result?.result?.structuredContent || result?.toolOutput || result || null;
+    }
+
+    function toolMetadata(result) {
+      return result?._meta
+        || result?.result?._meta
+        || result?.toolResponseMetadata?.mcp_tool_result?._meta
+        || result?.toolResponseMetadata?.call_tool_result?._meta
+        || null;
+    }
+
+    async function callTool(name, args) {
+      if (window.openai?.callTool) return window.openai.callTool(name, args);
+      return rpc("tools/call", { name, arguments: args });
+    }
+
+    async function requestUserPresence(action, targetRef) {
+      const response = await callTool("codex_skin_request_user_presence", { action, targetRef });
+      const grant = toolMetadata(response)?.["codexSkin/userPresence"];
+      if (!grant || grant.action !== action || grant.targetRef !== targetRef
+          || !/^[A-Za-z0-9_-]{43}$/.test(String(grant.token || ""))) {
+        throw new Error("ChatGPT host did not return a valid one-use confirmation for this click.");
+      }
+      return grant.token;
+    }
+
+    function sendMessage(text) {
+      postToHost({
+        jsonrpc: "2.0",
+        method: "ui/message",
+        params: { role: "user", content: [{ type: "text", text }] },
+      });
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.source !== hostWindow) return;
+      const message = event.data;
+      if (!message || message.jsonrpc !== "2.0") return;
+      if (message.id && pending.has(message.id)) {
+        const handler = pending.get(message.id);
+        pending.delete(message.id);
+        if (message.error) handler.reject(new Error(message.error.message || "Tool call failed."));
+        else handler.resolve(message.result);
+        return;
+      }
+      if (message.method === "ui/notifications/tool-result") hydrate(structured(message.params));
+    }, { passive: true });
+
+    function resolvedMode() { return state.mode === "auto" ? hostTheme() : state.mode; }
+
+    function setPreviewVars(preview) {
+      if (!preview || !state.data?.preview?.spec) return;
+      const spec = state.data.preview.spec;
+      const palette = spec[resolvedMode()] || spec.light;
+      const values = {
+        "--p-bg": palette.background, "--p-panel": palette.panel, "--p-panel-alt": palette.panelAlt,
+        "--p-accent": palette.accent, "--p-accent-alt": palette.accentAlt, "--p-secondary": palette.secondary,
+        "--p-highlight": palette.highlight, "--p-text": palette.text, "--p-muted": palette.muted,
+        "--radius": `${spec.radius}px`, "--glass": `${spec.blur}px`,
+      };
+      for (const [name, value] of Object.entries(values)) preview.style.setProperty(name, value);
+      preview.dataset.surface = state.surface;
+      preview.dataset.mode = resolvedMode();
+      const surfaceLabel = state.surface === "work" ? "ChatGPT Work" : state.surface === "chat" ? "ChatGPT" : "Codex";
+      const surfaceCode = state.surface === "work" ? "WORK" : state.surface === "chat" ? "CHAT" : "CODEX";
+      preview.querySelector(".mini-mode span").textContent = surfaceLabel;
+      preview.querySelector(".hero-kicker").textContent = `${spec.name} · ${surfaceCode}`;
+      preview.querySelector(".hero h2").textContent = state.surface === "work"
+        ? "What should we work on?"
+        : state.surface === "chat" ? "How can I help?" : "What should we build?";
+      preview.querySelector(".hero p").textContent = state.surface === "work" ? spec.workTagline : spec.tagline;
+      preview.querySelector(".mini-online").textContent = resolvedMode() === "dark" ? "DARK MODE" : "LIGHT MODE";
+    }
+
+    function renderPreviewMode() {
+      const preview = document.querySelector(".preview");
+      if (preview) setPreviewVars(preview);
+      document.querySelectorAll("[data-mode-choice]").forEach((button) => {
+        button.setAttribute("aria-selected", String(button.dataset.modeChoice === state.mode));
+      });
+      document.querySelectorAll("[data-surface-choice]").forEach((button) => {
+        button.setAttribute("aria-selected", String(button.dataset.surfaceChoice === state.surface));
+      });
+      renderSwatches();
+    }
+
+    function renderSwatches() {
+      const holder = document.querySelector(".tokens");
+      if (!holder || !state.data?.preview?.spec) return;
+      const palette = state.data.preview.spec[resolvedMode()];
+      holder.replaceChildren();
+      for (const key of ["background", "panel", "accent", "secondary", "highlight"]) {
+        const item = document.createElement("div");
+        item.className = "swatch";
+        const color = document.createElement("i");
+        color.style.background = palette[key];
+        const label = document.createElement("span");
+        label.textContent = `${key} ${palette[key]}`;
+        item.append(color, label);
+        holder.append(item);
+      }
+    }
+
+    function button(text, className, handler) {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.textContent = text;
+      if (className) element.className = className;
+      element.addEventListener("click", handler);
+      return element;
+    }
+
+    async function withBusy(action) {
+      if (state.busy) return;
+      state.busy = true;
+      document.querySelectorAll(".actions button").forEach((item) => item.disabled = true);
+      try { await action(); }
+      catch (error) { showNotice(error instanceof Error ? error.message : String(error)); }
+      finally {
+        state.busy = false;
+        document.querySelectorAll(".actions button").forEach((item) => item.disabled = false);
+      }
+    }
+
+    function showNotice(text) {
+      const notice = document.querySelector(".notice");
+      if (!notice) return;
+      notice.textContent = text;
+      notice.classList.add("visible");
+    }
+
+    function buildDesigner() {
+      const previewData = state.data?.preview;
+      if (!previewData?.spec) return;
+      const spec = previewData.spec;
+      title.textContent = spec.name;
+      mood.textContent = `${spec.mood.toUpperCase()} · AI 提案 · ${previewData.previewId}`;
+      container.className = "";
+      container.replaceChildren();
+
+      const toolbar = document.createElement("div");
+      toolbar.className = "toolbar";
+      const surfaces = document.createElement("div");
+      surfaces.className = "segmented";
+      for (const [value, label] of [["chat","Chat"],["work","Work"],["codex","Codex"]]) {
+        const item = button(label, "", () => { state.surface = value; renderPreviewMode(); });
+        item.dataset.surfaceChoice = value;
+        surfaces.append(item);
+      }
+      const modes = document.createElement("div");
+      modes.className = "segmented";
+      for (const [value, label] of [["auto","Auto"],["light","Light"],["dark","Dark"]]) {
+        const item = button(label, "", () => { state.mode = value; renderPreviewMode(); });
+        item.dataset.modeChoice = value;
+        modes.append(item);
+      }
+      toolbar.append(surfaces, modes);
+
+      const canvas = document.createElement("div");
+      canvas.className = "canvas";
+      // Static application template only. No tool, user, or theme value is
+      // interpolated into this HTML sink; dynamic text uses textContent.
+      canvas.innerHTML = `
+        <section class="preview" aria-label="Theme preview">
+          <div class="mini-shell">
+            <aside class="mini-sidebar">
+              <div class="mini-mode"><span>Codex</span><i></i></div>
+              <div class="mini-row active">New task</div><div class="mini-row">Scheduled</div><div class="mini-row">Plugins</div><div class="mini-row">Chat</div>
+              <div class="mini-label">Projects</div><div class="mini-project"></div><div class="mini-project"></div><div class="mini-project"></div>
+            </aside>
+            <section class="mini-main">
+              <div class="mini-topbar"><span class="mini-brand">Codex Skin</span><span class="mini-online">LIGHT MODE</span></div>
+              <div class="hero"><div class="hero-copy"><span class="hero-kicker"></span><h2></h2><p></p></div></div>
+              <div class="mini-cards"><div class="mini-card"><i></i><span></span></div><div class="mini-card"><i></i><span></span></div><div class="mini-card"><i></i><span></span></div></div>
+              <div class="composer"></div>
+              <div class="chat-panel"><div class="chat-head">New chat <small>ASK · EXPLORE · CREATE</small></div><div class="chat-empty"></div><div class="chat-compose">Message ChatGPT</div></div>
+            </section>
+          </div>
+        </section>`;
+
+      const details = document.createElement("div");
+      details.className = "detail-grid";
+      const summary = document.createElement("section");
+      summary.className = "detail-card";
+      const summaryTitle = document.createElement("h3");
+      summaryTitle.textContent = "设计参数";
+      const summaryText = document.createElement("p");
+      summaryText.className = "design-summary";
+      summaryText.textContent = `${spec.mood} · ${spec.density} · radius ${spec.radius} · blur ${spec.blur}`;
+      summary.append(summaryTitle, summaryText);
+      const palette = document.createElement("section");
+      palette.className = "detail-card";
+      const paletteTitle = document.createElement("h3");
+      paletteTitle.textContent = "当前预览令牌";
+      const tokens = document.createElement("div");
+      tokens.className = "tokens";
+      palette.append(paletteTitle, tokens);
+      details.append(summary, palette);
+
+      const notice = document.createElement("p");
+      notice.className = "notice";
+      if (previewData.warnings?.length) {
+        notice.textContent = previewData.warnings.join(" ");
+        notice.classList.add("visible");
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const refine = button("让 AI 再优化", "", () => {
+        sendMessage(`请继续优化 Codex Skin 预览 ${previewData.previewId}。保留我喜欢的部分，同时重新审视 Chat、Work、Codex 的层次与 light/dark 对比度；先生成新预览，不要直接应用。`);
+      });
+      const undo = button("撤销上次应用", "", () => withBusy(async () => {
+        const expectedStateVersion = state.data.stateVersion;
+        const userPresenceToken = await requestUserPresence("undo-last-apply", `state-${expectedStateVersion}`);
+        const result = structured(await callTool("codex_skin_undo_last_apply", { expectedStateVersion, userPresenceToken }));
+        if (result?.kind) hydrate(result);
+        showNotice(result?.restored?.detail || "已恢复上一套主题。");
+      }));
+      undo.disabled = !state.data?.capabilities?.undo;
+      const apply = button("应用这套主题", "primary", () => withBusy(async () => {
+        const userPresenceToken = await requestUserPresence("apply-preview", previewData.previewId);
+        const result = structured(await callTool("codex_skin_apply_preview", { previewId: previewData.previewId, userPresenceToken }));
+        if (result?.kind) hydrate(result);
+        showNotice(result?.applied?.detail || "主题已应用，并创建了撤销点。");
+      }));
+      actions.append(refine, undo, apply);
+      container.append(toolbar, canvas, details, notice, actions);
+      renderPreviewMode();
+    }
+
+    function hydrate(data) {
+      if (!data || data.kind !== "codex-skin-designer") return;
+      state.data = data;
+      if (data.preview?.spec) buildDesigner();
+    }
+
+    hydrate(structured(window.openai?.toolOutput));
+  </script>
+</body>
+</html>

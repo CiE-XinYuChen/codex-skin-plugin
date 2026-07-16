@@ -1,4 +1,4 @@
-# Agent notes — Codex Dream Skin
+# Agent notes — Codex Skin Plugin
 
 Instructions for AI / human maintainers working in this repo.
 
@@ -22,7 +22,7 @@ Instructions for AI / human maintainers working in this repo.
 - External theme via **loopback CDP**; never modify official `.app` / `app.asar` / signatures.
 - `docs/images/gallery/*` are **preview composites**, not pure banner assets for `theme/`.
 - Pure backgrounds go through customize / `images/` / `themes/`; inject reads active `theme.json` + image.
-- CSS: dark portal base + optional light shell via `data-dream-shell`; do not force `appearanceTheme=dark` on install.
+- CSS: dark portal base + optional light shell via `data-codex-skin-shell`; do not force `appearanceTheme=dark` on install.
 - Prefer hot reapply when CDP is already up; full restart only when required.
 
 ## Windows

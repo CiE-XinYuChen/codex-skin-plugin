@@ -1,0 +1,37 @@
+{
+  "name": "codex-skin-plugin",
+  "version": "1.0.0",
+  "description": "Safely co-design, share, install, verify, and restore light/dark ChatGPT desktop themes for Chat, Work, and Codex.",
+  "author": {
+    "name": "CiE-XinYuChen",
+    "url": "https://github.com/CiE-XinYuChen"
+  },
+  "homepage": "https://github.com/CiE-XinYuChen/codex-skin-plugin",
+  "repository": "https://github.com/CiE-XinYuChen/codex-skin-plugin",
+  "license": "MIT",
+  "keywords": [
+    "chatgpt",
+    "codex",
+    "theme",
+    "macos"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex Skin Plugin",
+    "shortDescription": "AI co-designed, shareable desktop themes",
+    "longDescription": "Co-design separate light and dark themes with AI, preview Chat, Work, and Codex, safely share data-only theme packs, then apply with explicit confirmation through verified loopback CDP.",
+    "developerName": "CiE-XinYuChen",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "brandColor": "#D84F6A",
+    "defaultPrompt": [
+      "按你喜欢的风格为我的 ChatGPT 设计一套浅色和深色主题，先预览，不要立即应用。",
+      "检查并安全部署 Codex Skin Plugin，然后验证 Chat、Work 和 Codex。",
+      "把当前主题安全导出为分享包，说明包内会包含和移除哪些数据。"
+    ]
+  },
+  "mcpServers": "./.mcp.json"
+}

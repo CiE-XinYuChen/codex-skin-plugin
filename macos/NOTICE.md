@@ -1,6 +1,6 @@
 # Notices
 
-Codex Dream Skin Studio is an **unofficial** customization project and is **not affiliated with, endorsed by, or sponsored by OpenAI**.
+Codex Skin Plugin is an **unofficial** customization project and is **not affiliated with, endorsed by, or sponsored by OpenAI**.
 
 ## Software license
 
@@ -19,7 +19,7 @@ It does **not** grant rights to:
 
 ## Runtime
 
-This project does not redistribute Node.js. At runtime it validates and uses the Node.js executable already signed and bundled inside the user's official Codex desktop application.
+This project does not redistribute Node.js. At runtime it validates and uses the Node.js executable already signed and bundled inside the user's official ChatGPT desktop application (`com.openai.codex`).
 
 ## Security model
 

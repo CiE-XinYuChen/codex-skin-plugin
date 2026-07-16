@@ -1,17 +1,28 @@
 ((cssText, artDataUrl, themeConfig) => {
-  const STATE_KEY = "__CODEX_DREAM_SKIN_STATE__";
-  const DISABLED_KEY = "__CODEX_DREAM_SKIN_DISABLED__";
-  const STYLE_ID = "codex-dream-skin-style";
-  const CHROME_ID = "codex-dream-skin-chrome";
-  const SHELL_ATTR = "data-dream-shell";
-  const VERSION = __DREAM_SKIN_VERSION_JSON__;
+  const STATE_KEY = "__CODEX_SKIN_PLUGIN_STATE__";
+  const DISABLED_KEY = "__CODEX_SKIN_PLUGIN_DISABLED__";
+  const STYLE_ID = "codex-skin-plugin-style";
+  const CHROME_ID = "codex-skin-plugin-chrome";
+  const SHELL_ATTR = "data-codex-skin-shell";
+  const PRODUCT_ATTR = "data-codex-skin-product";
+  const SURFACE_ATTR = "data-codex-skin-surface";
+  const DENSITY_ATTR = "data-codex-skin-density";
+  const VERSION = __CODEX_SKIN_PLUGIN_VERSION_JSON__;
   const THEME = themeConfig && typeof themeConfig === "object" ? themeConfig : {};
   const THEME_VARIABLES = [
-    "--ds-bg", "--ds-panel", "--ds-panel-2", "--ds-green", "--ds-lime",
-    "--ds-cyan", "--ds-purple", "--ds-text", "--ds-muted", "--ds-line",
-    "--dream-skin-name", "--dream-skin-tagline", "--dream-skin-project-prefix",
-    "--dream-skin-project-label",
+    "--cs-bg", "--cs-panel", "--cs-panel-2", "--cs-green", "--cs-lime",
+    "--cs-cyan", "--cs-purple", "--cs-text", "--cs-muted", "--cs-line",
+    "--codex-skin-name", "--codex-skin-tagline", "--codex-skin-project-prefix",
+    "--codex-skin-project-label", "--codex-skin-surface-title",
+    "--codex-skin-surface-subtitle", "--codex-skin-surface-tagline",
+    "--cs-radius-panel", "--cs-radius-card", "--cs-glass-blur", "--cs-density-scale",
   ];
+  const OBSERVER_OPTIONS = {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class", "aria-label", "data-theme", "data-appearance", "data-color-mode", "style"],
+  };
   window[DISABLED_KEY] = false;
 
   const previous = window[STATE_KEY];
@@ -34,6 +45,25 @@
   })();
 
   const cssString = (value) => JSON.stringify(String(value ?? ""));
+
+  const setStyleProperty = (node, name, value) => {
+    if (!node?.style || node.style.getPropertyValue(name) === value) return;
+    node.style.setProperty(name, value);
+  };
+
+  const setAttribute = (node, name, value) => {
+    if (!node || node.getAttribute(name) === value) return;
+    node.setAttribute(name, value);
+  };
+
+  const toggleClass = (node, name, enabled) => {
+    if (!node || node.classList.contains(name) === enabled) return;
+    node.classList.toggle(name, enabled);
+  };
+
+  const setText = (node, value) => {
+    if (node && node.textContent !== value) node.textContent = value;
+  };
 
   const parseRgb = (value) => {
     if (!value || value === "transparent") return null;
@@ -113,8 +143,82 @@
     return "light";
   };
 
-  const applyTheme = (root, shell) => {
-    const colors = THEME.colors || {};
+  const isVisible = (node) => {
+    if (!(node instanceof Element)) return false;
+    const rect = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+  };
+
+  const normalizedText = (node) => String(node?.innerText || node?.textContent || "")
+    .trim().replace(/\s+/g, " ");
+
+  const detectProductMode = () => {
+    const sidebar = document.querySelector("aside.app-shell-left-panel");
+    const labelled = document.querySelector(
+      'button[aria-label^="Switch mode"], button[aria-label^="切换模式"]',
+    );
+    const fallback = [...(sidebar?.querySelectorAll("button") || [])].find((button) => {
+      const value = normalizedText(button);
+      return /^(?:Codex|ChatGPT\s*Work)$/i.test(value);
+    });
+    const modeSwitch = labelled || fallback || null;
+
+    for (const candidate of document.querySelectorAll(".codex-skin-mode-switch")) {
+      if (candidate !== modeSwitch) candidate.classList.remove("codex-skin-mode-switch");
+    }
+    toggleClass(modeSwitch, "codex-skin-mode-switch", true);
+
+    const descriptor = `${modeSwitch?.getAttribute("aria-label") || ""} ${normalizedText(modeSwitch)}`.toLowerCase();
+    if (/chatgpt\s*work|\bwork\b|工作/.test(descriptor)) return { product: "work", modeSwitch };
+    if (/codex/.test(descriptor)) return { product: "codex", modeSwitch };
+
+    // Compatibility fallback for pre-merge Codex builds that had no product switcher.
+    const legacyShell = Boolean(sidebar && document.querySelector("main.main-surface"));
+    return { product: legacyShell ? "codex" : "unknown", modeSwitch };
+  };
+
+  const detectChatSurface = () => {
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(isVisible);
+    const chatDialog = dialogs.find((dialog) => {
+      const form = dialog.querySelector("form");
+      if (!form) return false;
+
+      // The current merged app gives Quick Chat its native composer chrome.
+      // This structural signature is stable across locales and does not turn
+      // unrelated forms that merely mention ChatGPT into a chat surface.
+      const composer = dialog.querySelector(".composer-surface-chrome");
+      if (composer && (composer.closest("form") || form.contains(composer))) return true;
+
+      // Compatibility path for older chat renderers: require an actual editor
+      // plus a ChatGPT-specific control, never copy alone.
+      const editor = dialog.querySelector('.ProseMirror, [contenteditable="true"]');
+      const chatControl = dialog.querySelector(
+        '[data-codex-intelligence-trigger], [aria-label*="ChatGPT" i]',
+      );
+      return Boolean(editor && chatControl);
+    }) || null;
+
+    for (const candidate of document.querySelectorAll(".codex-skin-chat-surface")) {
+      if (candidate !== chatDialog) candidate.classList.remove("codex-skin-chat-surface");
+    }
+    toggleClass(chatDialog, "codex-skin-chat-surface", true);
+    return chatDialog;
+  };
+
+  const detectSurface = () => {
+    const { product, modeSwitch } = detectProductMode();
+    const chatDialog = detectChatSurface();
+    return {
+      product,
+      surface: chatDialog ? "chat" : product,
+      modeSwitch,
+      chatDialog,
+    };
+  };
+
+  const applyTheme = (root, shell, product, surface) => {
+    const colors = THEME.modes?.[shell] || THEME.colors || {};
     const accent = colors.accent || (shell === "light" ? "#e25563" : "#7cff46");
     const accentAlt = colors.accentAlt || accent;
     const secondary = colors.secondary || (shell === "light" ? "#f3a8af" : "#36d7e8");
@@ -122,58 +226,85 @@
 
     let variables;
     if (shell === "light") {
-      // Structural tokens stay light so banners stay readable; accents follow theme.
       variables = {
-        "--ds-bg": "#f6f2f3",
-        "--ds-panel": "#ffffff",
-        "--ds-panel-2": "#fff7f8",
-        "--ds-green": accent,
-        "--ds-lime": accentAlt,
-        "--ds-cyan": secondary,
-        "--ds-purple": highlight,
-        "--ds-text": "#1f1a1b",
-        "--ds-muted": "#6b5f62",
-        "--ds-line": colors.line || "rgba(196, 120, 128, .22)",
+        "--cs-bg": colors.background || "#f6f2f3",
+        "--cs-panel": colors.panel || "#ffffff",
+        "--cs-panel-2": colors.panelAlt || "#fff7f8",
+        "--cs-green": accent,
+        "--cs-lime": accentAlt,
+        "--cs-cyan": secondary,
+        "--cs-purple": highlight,
+        "--cs-text": colors.text || "#1f1a1b",
+        "--cs-muted": colors.muted || "#6b5f62",
+        "--cs-line": colors.line || "rgba(196, 120, 128, .22)",
       };
     } else {
       variables = {
-        "--ds-bg": colors.background || "#071116",
-        "--ds-panel": colors.panel || "#0b1a20",
-        "--ds-panel-2": colors.panelAlt || "#10272c",
-        "--ds-green": accent,
-        "--ds-lime": accentAlt,
-        "--ds-cyan": secondary,
-        "--ds-purple": highlight,
-        "--ds-text": colors.text || "#e9fff1",
-        "--ds-muted": colors.muted || "#9ebdb3",
-        "--ds-line": colors.line || "rgba(124, 255, 70, .28)",
+        "--cs-bg": colors.background || "#071116",
+        "--cs-panel": colors.panel || "#0b1a20",
+        "--cs-panel-2": colors.panelAlt || "#10272c",
+        "--cs-green": accent,
+        "--cs-lime": accentAlt,
+        "--cs-cyan": secondary,
+        "--cs-purple": highlight,
+        "--cs-text": colors.text || "#e9fff1",
+        "--cs-muted": colors.muted || "#9ebdb3",
+        "--cs-line": colors.line || "rgba(124, 255, 70, .28)",
       };
     }
 
     for (const [name, value] of Object.entries(variables)) {
-      if (typeof value === "string" && value) root.style.setProperty(name, value);
+      if (typeof value === "string" && value) setStyleProperty(root, name, value);
     }
-    root.style.setProperty("--dream-skin-name", cssString(THEME.name || "Codex Dream Skin"));
-    root.style.setProperty("--dream-skin-tagline", cssString(THEME.tagline || "Make something wonderful."));
-    root.style.setProperty("--dream-skin-project-prefix", cssString(THEME.projectPrefix || "选择项目 · "));
-    root.style.setProperty("--dream-skin-project-label", cssString(THEME.projectLabel || "◉  选择项目"));
+    const radius = Math.min(32, Math.max(14, Number(THEME.design?.radius) || 24));
+    const blur = Math.min(30, Math.max(0, Number(THEME.design?.blur) || 18));
+    const densityScale = THEME.design?.density === "compact" ? .9 : THEME.design?.density === "airy" ? 1.08 : 1;
+    setStyleProperty(root, "--cs-radius-panel", `${radius}px`);
+    setStyleProperty(root, "--cs-radius-card", `${Math.max(12, radius - 3)}px`);
+    setStyleProperty(root, "--cs-glass-blur", `${blur}px`);
+    setStyleProperty(root, "--cs-density-scale", String(densityScale));
+    setStyleProperty(root, "--codex-skin-name", cssString(THEME.name || "Codex Skin Plugin"));
+    setStyleProperty(root, "--codex-skin-tagline", cssString(THEME.tagline || "Make something wonderful."));
+    setStyleProperty(root, "--codex-skin-project-prefix", cssString(THEME.projectPrefix || "选择项目 · "));
+    setStyleProperty(root, "--codex-skin-project-label", cssString(THEME.projectLabel || "◉  选择项目"));
+    const modeName = product === "work" ? "WORK" : "CODEX";
+    setStyleProperty(
+      root,
+      "--codex-skin-surface-title",
+      cssString(`${THEME.name || "Codex Skin Plugin"} · ${modeName}`),
+    );
+    setStyleProperty(
+      root,
+      "--codex-skin-surface-subtitle",
+      cssString(surface === "chat" ? "ASK · EXPLORE · CREATE" : product === "work" ? "CREATE · RESEARCH · DELIVER" : "BUILD · DEBUG · SHIP"),
+    );
+    setStyleProperty(
+      root,
+      "--codex-skin-surface-tagline",
+      cssString(product === "work"
+        ? THEME.workTagline || "把灵感、资料与执行集中在一个工作台。"
+        : THEME.tagline || "把喜欢的画面变成可交互的 Codex 工作台。"),
+    );
   };
 
   const existingStyle = document.getElementById(STYLE_ID);
   if (existingStyle) {
-    existingStyle.textContent = cssText;
-    existingStyle.dataset.dreamSkinVersion = VERSION;
+    setText(existingStyle, cssText);
+    if (existingStyle.dataset.codexSkinVersion !== VERSION) existingStyle.dataset.codexSkinVersion = VERSION;
   }
 
-  const ensure = () => {
-    if (window[DISABLED_KEY]) return;
-    const root = document.documentElement;
-    if (!root) return;
+  let observer = null;
+  const ensureTheme = (root) => {
     const shell = detectShellMode();
-    root.classList.add("codex-dream-skin");
-    root.setAttribute(SHELL_ATTR, shell);
-    root.style.setProperty("--dream-skin-art", `url("${artUrl}")`);
-    applyTheme(root, shell);
+    const detected = detectSurface();
+    const { product, surface, chatDialog } = detected;
+    toggleClass(root, "codex-skin-plugin", true);
+    setAttribute(root, SHELL_ATTR, shell);
+    setAttribute(root, PRODUCT_ATTR, product);
+    setAttribute(root, SURFACE_ATTR, surface);
+    setAttribute(root, DENSITY_ATTR, THEME.design?.density || "balanced");
+    setStyleProperty(root, "--codex-skin-art", `url("${artUrl}")`);
+    applyTheme(root, shell, product, surface);
 
     let style = document.getElementById(STYLE_ID);
     if (!style) {
@@ -181,24 +312,38 @@
       style.id = STYLE_ID;
       (document.head || root).appendChild(style);
     }
-    if (style.dataset.dreamSkinVersion !== VERSION) {
-      style.textContent = cssText;
-      style.dataset.dreamSkinVersion = VERSION;
+    if (style.dataset.codexSkinVersion !== VERSION) {
+      setText(style, cssText);
+      style.dataset.codexSkinVersion = VERSION;
     }
 
     const shellMain = document.querySelector("main.main-surface") || document.querySelector("main");
     const homeIndicator = document.querySelector('[data-testid="home-icon"]');
     const home = homeIndicator?.closest('[role="main"]') ||
       [...document.querySelectorAll('[role="main"]')].find((candidate) =>
-        candidate.querySelector('[data-feature="game-source"]') &&
-        candidate.querySelector('.group\\\\/home-suggestions')) || null;
-    for (const candidate of document.querySelectorAll('[role="main"].dream-skin-home')) {
-      if (candidate !== home) candidate.classList.remove("dream-skin-home");
+        candidate.querySelector('[data-feature="game-source"]') ||
+        candidate.querySelector('.group\\/home-suggestions')) || null;
+    for (const candidate of document.querySelectorAll('[role="main"].codex-skin-home')) {
+      if (candidate !== home) candidate.classList.remove("codex-skin-home");
     }
-    if (home) home.classList.add("dream-skin-home");
+    toggleClass(home, "codex-skin-home", true);
+    for (const candidate of document.querySelectorAll(".codex-skin-work-home, .codex-skin-codex-home")) {
+      if (candidate !== home) candidate.classList.remove("codex-skin-work-home", "codex-skin-codex-home");
+    }
+    toggleClass(home, "codex-skin-work-home", product === "work");
+    toggleClass(home, "codex-skin-codex-home", product === "codex");
+
+    const state = window[STATE_KEY];
+    if (state) {
+      state.product = product;
+      state.surface = surface;
+    }
 
     if (!shellMain || !document.body) return;
-    shellMain.classList.toggle("dream-skin-home-shell", Boolean(home));
+    toggleClass(shellMain, "codex-skin-home-shell", Boolean(home));
+    toggleClass(shellMain, "codex-skin-chat-shell", surface === "chat");
+    toggleClass(shellMain, "codex-skin-work-shell", surface === "work");
+    toggleClass(shellMain, "codex-skin-codex-shell", surface === "codex");
     let chrome = document.getElementById(CHROME_ID);
     if (!chrome || chrome.parentElement !== document.body) {
       chrome?.remove();
@@ -206,37 +351,73 @@
       chrome.id = CHROME_ID;
       chrome.setAttribute("aria-hidden", "true");
       chrome.innerHTML = `
-        <div class="dream-skin-brand">
-          <span class="dream-skin-portal-mark">◉</span>
+        <div class="codex-skin-brand">
+          <span class="codex-skin-portal-mark">◉</span>
           <span><b></b><small></small></span>
         </div>
-        <div class="dream-skin-status"><i></i><span></span></div>
-        <div class="dream-skin-quote"></div>
-        <div class="dream-skin-particles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="dream-skin-orbit"></div>`;
+        <div class="codex-skin-status"><i></i><span></span></div>
+        <div class="codex-skin-quote"></div>
+        <div class="codex-skin-particles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="codex-skin-orbit"></div>`;
       document.body.appendChild(chrome);
     }
-    chrome.querySelector(".dream-skin-brand b").textContent = THEME.name || "Codex Dream Skin";
-    chrome.querySelector(".dream-skin-brand small").textContent = THEME.brandSubtitle || "CODEX DREAM SKIN";
-    chrome.querySelector(".dream-skin-status span").textContent = THEME.statusText || "DREAM SKIN ONLINE";
-    chrome.querySelector(".dream-skin-quote").textContent = THEME.quote || "MAKE SOMETHING WONDERFUL";
+    setText(chrome.querySelector(".codex-skin-brand b"), THEME.name || "Codex Skin Plugin");
+    setText(chrome.querySelector(".codex-skin-brand small"), product === "work"
+      ? "CHATGPT WORK · CODEX SKIN"
+      : THEME.brandSubtitle || "CODEX SKIN PLUGIN");
+    setText(chrome.querySelector(".codex-skin-status span"), product === "work"
+      ? "WORK MODE ONLINE"
+      : THEME.statusText || "CODEX SKIN ONLINE");
+    setText(chrome.querySelector(".codex-skin-quote"), THEME.quote || "MAKE SOMETHING WONDERFUL");
     const shellBox = shellMain.getBoundingClientRect();
-    chrome.style.left = `${Math.round(shellBox.left)}px`;
-    chrome.style.top = `${Math.round(shellBox.top)}px`;
-    chrome.style.width = `${Math.round(shellBox.width)}px`;
-    chrome.style.height = `${Math.round(shellBox.height)}px`;
-    chrome.classList.toggle("dream-skin-home-shell", Boolean(home));
-    chrome.dataset.dreamShell = shell;
+    setStyleProperty(chrome, "left", `${Math.round(shellBox.left)}px`);
+    setStyleProperty(chrome, "top", `${Math.round(shellBox.top)}px`);
+    setStyleProperty(chrome, "width", `${Math.round(shellBox.width)}px`);
+    setStyleProperty(chrome, "height", `${Math.round(shellBox.height)}px`);
+    toggleClass(chrome, "codex-skin-home-shell", Boolean(home));
+    setAttribute(chrome, "data-codex-skin-shell", shell);
+    setAttribute(chrome, "data-codex-skin-product", product);
+    setAttribute(chrome, "data-codex-skin-surface", surface);
+    toggleClass(chrome, "codex-skin-chat-active", Boolean(chatDialog));
+  };
+
+  const ensure = () => {
+    if (window[DISABLED_KEY]) return;
+    const root = document.documentElement;
+    if (!root) return;
+
+    // The injected style and chrome are themselves DOM mutations. Temporarily
+    // pause observation so an ensure pass cannot schedule another ensure pass.
+    observer?.disconnect();
+    try {
+      ensureTheme(root);
+    } finally {
+      if (!window[DISABLED_KEY] && observer && document.documentElement) {
+        observer.observe(document.documentElement, OBSERVER_OPTIONS);
+      }
+    }
   };
 
   const cleanup = () => {
     window[DISABLED_KEY] = true;
-    document.documentElement?.classList.remove("codex-dream-skin");
+    document.documentElement?.classList.remove("codex-skin-plugin");
     document.documentElement?.removeAttribute(SHELL_ATTR);
-    document.documentElement?.style.removeProperty("--dream-skin-art");
+    document.documentElement?.removeAttribute(PRODUCT_ATTR);
+    document.documentElement?.removeAttribute(SURFACE_ATTR);
+    document.documentElement?.removeAttribute(DENSITY_ATTR);
+    document.documentElement?.style.removeProperty("--codex-skin-art");
     for (const name of THEME_VARIABLES) document.documentElement?.style.removeProperty(name);
-    document.querySelectorAll(".dream-skin-home").forEach((node) => node.classList.remove("dream-skin-home"));
-    document.querySelectorAll(".dream-skin-home-shell").forEach((node) => node.classList.remove("dream-skin-home-shell"));
+    document.querySelectorAll(".codex-skin-home").forEach((node) => node.classList.remove("codex-skin-home"));
+    document.querySelectorAll(".codex-skin-home-shell, .codex-skin-chat-shell, .codex-skin-work-shell, .codex-skin-codex-shell")
+      .forEach((node) => node.classList.remove(
+        "codex-skin-home-shell", "codex-skin-chat-shell", "codex-skin-work-shell", "codex-skin-codex-shell",
+      ));
+    document.querySelectorAll(".codex-skin-work-home, .codex-skin-codex-home")
+      .forEach((node) => node.classList.remove("codex-skin-work-home", "codex-skin-codex-home"));
+    document.querySelectorAll(".codex-skin-chat-surface")
+      .forEach((node) => node.classList.remove("codex-skin-chat-surface"));
+    document.querySelectorAll(".codex-skin-mode-switch")
+      .forEach((node) => node.classList.remove("codex-skin-mode-switch"));
     document.getElementById(STYLE_ID)?.remove();
     document.getElementById(CHROME_ID)?.remove();
     const state = window[STATE_KEY];
@@ -260,13 +441,15 @@
       ensure();
     }, 180);
   };
-  const observer = new MutationObserver(scheduleEnsure);
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["class", "data-theme", "data-appearance", "data-color-mode", "style"],
+  const pluginOwnsMutationTarget = (target) => {
+    const style = document.getElementById(STYLE_ID);
+    const chrome = document.getElementById(CHROME_ID);
+    return target === style || target === chrome || Boolean(chrome?.contains(target));
+  };
+  observer = new MutationObserver((records) => {
+    if (records.some((record) => !pluginOwnsMutationTarget(record.target))) scheduleEnsure();
   });
+  observer.observe(document.documentElement, OBSERVER_OPTIONS);
   const timer = setInterval(ensure, 4000);
   const resizeHandler = scheduleEnsure;
   window.addEventListener("resize", resizeHandler, { passive: true });
@@ -292,7 +475,17 @@
     version: VERSION,
     themeId: THEME.id || "custom",
     detectShellMode,
+    detectSurface,
+    product: "unknown",
+    surface: "unknown",
   };
   ensure();
-  return { installed: true, version: VERSION, themeId: THEME.id || "custom", shell: detectShellMode() };
-})(__DREAM_SKIN_CSS_JSON__, __DREAM_SKIN_ART_JSON__, __DREAM_SKIN_THEME_JSON__)
+  return {
+    installed: true,
+    version: VERSION,
+    themeId: THEME.id || "custom",
+    shell: detectShellMode(),
+    product: window[STATE_KEY]?.product || "unknown",
+    surface: window[STATE_KEY]?.surface || "unknown",
+  };
+})(__CODEX_SKIN_PLUGIN_CSS_JSON__, __CODEX_SKIN_PLUGIN_ART_JSON__, __CODEX_SKIN_PLUGIN_THEME_JSON__)

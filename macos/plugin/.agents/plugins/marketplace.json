@@ -1,0 +1,20 @@
+{
+  "name": "codex-skin-plugin-local",
+  "interface": {
+    "displayName": "Codex Skin Plugin Local"
+  },
+  "plugins": [
+    {
+      "name": "codex-skin-plugin",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-skin-plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

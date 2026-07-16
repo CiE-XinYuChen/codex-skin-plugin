@@ -1,27 +1,56 @@
 {
   "schemaVersion": 1,
-  "id": "custom-1784123441349",
-  "name": "Dream Skin",
-  "brandSubtitle": "CODEX DREAM SKIN",
+  "id": "codex-skin-plugin-default",
+  "name": "Codex Skin Plugin",
+  "brandSubtitle": "CODEX SKIN PLUGIN",
   "tagline": "把喜欢的画面变成可交互的 Codex 工作台。",
+  "workTagline": "把灵感、资料与执行集中在一个工作台。",
   "projectPrefix": "选择项目 · ",
   "projectLabel": "◉  选择项目",
   "statusText": "THEME ONLINE",
   "quote": "Make something wonderful",
-  "image": "background-20260715-215040-40507.jpg",
+  "image": "portal-hero.png",
   "colors": {
-    "background": "#F7F4F5",
+    "background": "#F6F3F4",
     "panel": "#FFFFFF",
     "panelAlt": "#FFF7F8",
     "accent": "#E25563",
-    "accentAlt": "#F07A86",
-    "secondary": "#F3A8AF",
-    "highlight": "#C93D4C",
+    "accentAlt": "#FF8A9A",
+    "secondary": "#6F7DE8",
+    "highlight": "#9A5FB5",
     "text": "#2B2224",
     "muted": "#8A7A7D",
     "line": "rgba(196, 120, 128, .22)"
   },
-  "promoTitle": "感谢 Passion8 赞助",
-  "promoSub": "passion8.cc",
-  "promoUrl": "https://passion8.cc/register?aff=TuPe"
+  "modes": {
+    "light": {
+      "background": "#F6F3F4",
+      "panel": "#FFFFFF",
+      "panelAlt": "#FFF7F8",
+      "accent": "#E25563",
+      "accentAlt": "#FF8A9A",
+      "secondary": "#6F7DE8",
+      "highlight": "#9A5FB5",
+      "text": "#2B2224",
+      "muted": "#8A7A7D",
+      "line": "rgba(196, 120, 128, .22)"
+    },
+    "dark": {
+      "background": "#0E1018",
+      "panel": "#151824",
+      "panelAlt": "#1D2130",
+      "accent": "#FF7B8B",
+      "accentAlt": "#FFADB7",
+      "secondary": "#8D98FF",
+      "highlight": "#C985D8",
+      "text": "#F9F3F5",
+      "muted": "#B9AEB3",
+      "line": "rgba(255, 123, 139, .28)"
+    }
+  },
+  "design": {
+    "radius": 24,
+    "blur": 18,
+    "density": "balanced"
+  }
 }

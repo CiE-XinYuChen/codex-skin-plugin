@@ -1,131 +1,179 @@
-# Codex Dream Skin
+# Codex Skin Plugin
 
 <p align="center">
-  <a href="./README.md">中文</a> · <strong>English</strong>
+  <strong>Conversational, shareable, reversible themes for the merged ChatGPT desktop app.</strong><br>
+  Chat · Work · Codex · Light / Dark · macOS
 </p>
 
 <p align="center">
-  <strong>Give Codex a face that breathes.</strong><br>
-  External themes for the Codex desktop app · Local CDP inject · No official package mutation
+  <a href="./README.md">中文</a> ·
+  <a href="./macos/README.md">macOS guide</a> ·
+  <a href="./macos/CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
-  One image, one mood · Code with atmosphere
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-D84F6A?style=flat-square">
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-ChatGPT.app-111827?style=flat-square&logo=apple">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-10A37F?style=flat-square">
 </p>
 
-<p align="center">
-  Unofficial. Does not modify <code>.app</code> / <code>app.asar</code> / WindowsApps.
-</p>
+> Unofficial and not affiliated with OpenAI. The project does not modify the official `.app`, `app.asar`, or code signature.
 
-## Sponsors
+## Current release
 
-<p align="center">
-  <a href="https://passion8.cc/register?aff=TuPe">
-    <img src="docs/images/sponsor-passion8.png" alt="Passion8" height="72">
-  </a>
-</p>
+**Codex Skin Plugin 1.0.0** starts a new project and version sequence. It does not continue the old Dream Skin repository's versions or runtime identifiers.
 
-<p align="center">
-  <strong>Smarter Connections · Passionate Creation</strong><br>
-  <sub>Connect AI · Power Creation</sub>
-</p>
+| Item | Current support |
+| --- | --- |
+| macOS app | The merged official `ChatGPT.app` |
+| Surfaces | Chat, ChatGPT Work, and Codex |
+| Appearance | Separate light and dark palettes; follows the app appearance automatically |
+| Current structure baseline | `26.707.91948` (`com.openai.codex`) |
+| Windows | Legacy implementation; not yet at macOS 1.0.0 feature parity |
 
-<p align="center">
-  Thanks to <a href="https://passion8.cc/register?aff=TuPe"><strong>passion8.cc</strong></a> for sponsoring this project.<br>
-  Full-power AI gateway: official models, no silent downgrades, no wrapper shells.<br>
-  One-line setup for Codex / Claude Code / Grok.
-</p>
-
-<p align="center">
-  <sub>
-    Theme install and API config stay separate — this project never rewrites your provider settings.
-  </sub>
-</p>
-
-## Gallery
-
-One image, one mood. Real theme previews you can ship:
-
-<p align="center">
-  <img src="docs/images/gallery/skin-01.jpg" alt="Pink Custom" width="900"><br>
-  <sub>Pink Custom</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-02.jpg" alt="God of Wealth" width="900"><br>
-  <sub>God of Wealth</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-03.jpg" alt="Red-White Sci-Fi" width="900"><br>
-  <sub>Red-White Sci-Fi</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-04.jpg" alt="Clear Custom" width="900"><br>
-  <sub>Clear Custom</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-05.jpg" alt="Inspiration" width="900"><br>
-  <sub>Inspiration</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-06.jpg" alt="Purple Night" width="900"><br>
-  <sub>Purple Night</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-07.jpg" alt="Hatsune Miku" width="900"><br>
-  <sub>Hatsune Miku</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/gallery/skin-08.jpg" alt="Stage Black-Gold" width="900"><br>
-  <sub>Stage Black-Gold</sub>
-</p>
+Official app updates can change the DOM. Run Verify after updating ChatGPT. Structure detection is best-effort compatibility, not a guarantee for untested future builds.
 
 ## What it does
 
-- **Real UI** — Sidebar, cards, project picker, and input stay native. Not a fake full-window screenshot.
-- **Swappable art** — Drop in an image you like and it becomes your theme.
-- **Restorable** — One-click restore to the stock look.
-- **Safer path** — Local-loopback CDP inject only. No official binary or signature changes.
+- **Themes three surfaces** — switches styling across Chat, Work, and Codex without placing a fake full-window screenshot over native controls.
+- **Co-designs with AI** — lets the model propose coordinated light and dark themes, previews them before approval, and keeps an undo point when applied.
+- **Shares themes safely** — exports a data-only `.codexskin` file that recipients inspect and hash-bind before importing; applying is a separate action.
+- **Installs as a Codex plugin** — bundles the deployment skill, AI Designer MCP server, sharing tools, and complete macOS engine.
+- **Restores cleanly** — removes the injected theme without changing model providers, API keys, or base URLs.
 
-## Quick start
+## Install the macOS engine
 
-Platform scripts are ready — different plumbing, same goal: theme Codex.
+Requirements: macOS, the official ChatGPT desktop app launched at least once, and its signed bundled Node.js 20 or newer. A global Node.js installation is not required.
 
-| Platform | Dir | Entry |
-|------|------|------|
-| Apple Silicon / Intel Mac | [`macos/`](./macos/) | Double-click `Install Codex Dream Skin.command` |
-| Windows | [`windows/`](./windows/) | `scripts/install-dream-skin.ps1` → `start-dream-skin.ps1` |
+```bash
+git clone https://github.com/CiE-XinYuChen/codex-skin-plugin.git
+cd codex-skin-plugin/macos
+CHATGPT_NODE_DIR="/Applications/ChatGPT.app/Contents/Resources/cua_node/bin"
+(cd ai-designer && PATH="$CHATGPT_NODE_DIR:/usr/bin:/bin" "$CHATGPT_NODE_DIR/npm" ci --ignore-scripts --no-audit --no-fund)
+./tests/run-tests.sh
+./scripts/install-codex-skin-plugin-macos.sh --no-launch
+```
 
-More detail:
+That `npm ci` step is only for source builds and tests, and it follows the committed lockfile. Published full ZIPs, customer packages, and Codex plugin packages contain the verified offline AI Designer bundle; running them needs neither `node_modules` nor a dependency download.
 
-- Mac: [`macos/README.md`](./macos/README.md)
-- Windows: [`windows/SKILL.md`](./windows/SKILL.md)
-- Paths: [`docs/platforms.md`](./docs/platforms.md)
-- Project notes: [`docs/PROJECT.md`](./docs/PROJECT.md)
+The installer creates Desktop launchers for start, customize, AI Designer, Verify, and Restore. Enabling CDP for the first time requires a ChatGPT restart, and the launcher asks before doing so.
 
-## Feedback & contributions
+You can also double-click `Install Codex Skin Plugin.command` inside `macos/`. See [macos/README.md](./macos/README.md) for the complete guide.
 
-- **Issues:** Use the [issue templates](./.github/ISSUE_TEMPLATE/) (bug / feature). Blank issues are disabled. Please try Verify / Restore self-checks before filing bugs.
-- **PRs:** Follow the [PR template](./.github/pull_request_template.md) — describe the change and tick the self-checks you actually ran (e.g. `macos/tests/run-tests.sh`, verify / restore).
+### Customer ZIP
 
-## Safety
+From a fresh source checkout, complete the one-time locked dependency bootstrap above before building.
 
-- CDP binds `127.0.0.1` only — avoid untrusted local processes while the theme runs.
-- Does not touch the official install directory or code signature.
-- **Never** rewrites API Key / Base URL; relay and theme stay separate.
+```bash
+cd macos
+./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.0.0.zip"
+```
+
+The build also creates a `.sha256` sidecar. Distribute the ZIP together with a SHA-256 from a trusted channel and any intended theme artwork. Do not distribute only the CSS or part of the hidden engine.
+
+## Install as a Codex plugin
+
+Build a local marketplace package from `macos/`:
+
+```bash
+./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.0.0.zip"
+```
+
+After extracting it, move the complete marketplace to a stable directory before installing:
+
+```bash
+DOWNLOADED_MARKETPLACE="$HOME/Downloads/Codex Skin Plugin"
+PLUGIN_MARKETPLACE="$HOME/.codex/marketplaces/codex-skin-plugin-1.0.0"
+/bin/mkdir -p "$HOME/.codex/marketplaces"
+[ ! -e "$PLUGIN_MARKETPLACE" ] || { echo "Target already exists: $PLUGIN_MARKETPLACE" >&2; exit 1; }
+/bin/mv "$DOWNLOADED_MARKETPLACE" "$PLUGIN_MARKETPLACE"
+/bin/bash "$PLUGIN_MARKETPLACE/plugins/codex-skin-plugin/scripts/prepare-plugin-macos.sh" --prompt
+codex plugin marketplace add "$PLUGIN_MARKETPLACE"
+codex plugin add codex-skin-plugin@codex-skin-plugin-local
+```
+
+Codex continues reading this local marketplace directory, so do not delete or move it after installation. Start a new Codex task so the `$codex-skin-plugin` skill and `codex-skin-plugin` MCP tools load together. Refer to the current [OpenAI plugin documentation](https://learn.chatgpt.com/docs/build-plugins) for the CLI and bundle format.
+
+### Plugin sharing and theme sharing are different
+
+- **Share the plugin** — in the ChatGPT desktop app, open **Plugins → Created by you → Share** to share a local plugin with members or groups in the same ChatGPT workspace. An admin can disable sharing, and workspace sharing does not publish the plugin to the public Plugins Directory. See the [official OpenAI guide](https://learn.chatgpt.com/docs/build-plugins#share-a-local-plugin-with-your-workspace).
+- **Distribute the plugin** — use a marketplace or release ZIP for repository and CLI distribution.
+- **Share a theme** — send a `.codexskin` data file; recipients do not receive your chat history or local configuration.
+
+## AI theme co-design
+
+There are two connection paths:
+
+1. **Codex plugin mode** — the plugin starts the MCP server over stdio, with no public URL or tunnel.
+2. **ChatGPT custom App mode** — follow the [AI Designer guide](./macos/ai-designer/README.md) and use OpenAI Secure MCP Tunnel so the official `tunnel-client` starts the local stdio MCP directly. The project opens no local HTTP endpoint and places no static secret in a URL.
+
+The model can submit constrained theme fields, light/dark palettes, and design tokens. It cannot submit arbitrary CSS, JavaScript, shell commands, or file paths for execution.
+
+## Share `.codexskin` themes
+
+```bash
+# 1. Export the active theme
+~/.codex/codex-skin-plugin/scripts/share-theme-macos.sh export \
+  --output "$HOME/Desktop/my-theme.codexskin" \
+  --author "Your Name" \
+  --license "CC-BY-4.0"
+
+# 2. Inspect a received file and copy packageSha256
+~/.codex/codex-skin-plugin/scripts/share-theme-macos.sh inspect \
+  --input "/path/to/my-theme.codexskin"
+
+# 3. Bind import to that fresh SHA-256; this does not apply the theme
+~/.codex/codex-skin-plugin/scripts/share-theme-macos.sh import \
+  --input "/path/to/my-theme.codexskin" \
+  --expected-sha256 "<fresh packageSha256>"
+```
+
+A pack contains allowlisted visible theme text, both palettes, design settings, pixel-reencoded JPEG artwork, creation time, format and project version, package/content identifiers and hashes, plus optional author and license values. It excludes chat history, AI rationale, absolute local paths, access keys, logs, and backups.
+
+Pixel re-encoding strips embedded EXIF, IPTC, GPS, and similar metadata. It **does not inspect or redact names, text, faces, or secrets visibly present in the image pixels**. Review both the export result and the artwork itself, and share only material you have permission to redistribute.
+
+## Dark mode
+
+- Every AI proposal must include readable light and dark palettes.
+- Runtime styling follows ChatGPT through `data-codex-skin-shell` and recalculates theme variables when the app appearance changes.
+- Installation backs up relevant appearance keys but does not force `appearanceTheme` to dark.
+- Preview can switch Chat / Work / Codex and Light / Dark without changing the active theme.
+
+## Quarantine and security boundary
+
+For an internet download, compare the ZIP SHA-256 with a trusted release page or a `.sha256` delivered through a trusted channel first. The internal `RELEASE_MANIFEST.sha256` checks package consistency; it is **not a publisher signature and cannot establish provenance by itself**.
+
+After the source is trusted, the preparation helper verifies the internal manifest and removes `com.apple.quarantine` from that downloaded directory only after explicit approval:
+
+```bash
+./scripts/prepare-downloaded-package-macos.sh --check
+./scripts/prepare-downloaded-package-macos.sh --confirm-remove-project-quarantine
+```
+
+- Gatekeeper and SIP stay enabled; the project never recommends global `spctl --master-disable`.
+- `com.apple.provenance` and unrelated extended attributes are preserved, and paths outside the package are not touched.
+- CDP is accepted only on a verified loopback listener. The debugging port itself is unauthenticated, so avoid untrusted local software while the themed session is active.
+- Injection is limited to expected `app://` renderers; the official app, signature, and `app.asar` remain unchanged.
+- Full Restore asks for restart approval, stops the injector, and restarts ChatGPT to close the unauthenticated loopback CDP. Use Pause for a tracked soft removal when ChatGPT must stay open.
+
+## Main paths
+
+| Purpose | Path |
+| --- | --- |
+| Installed engine | `~/.codex/codex-skin-plugin` |
+| State, themes, and logs | `~/Library/Application Support/CodexSkinPlugin` |
+| Plugin manifest | `macos/plugin/plugins/codex-skin-plugin/.codex-plugin/plugin.json` |
+| Platform matrix | [docs/platforms.md](./docs/platforms.md) |
+
+## Star History / Trending
+
+<p align="center">
+  <a href="https://github.com/CiE-XinYuChen/codex-skin-plugin/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/CiE-XinYuChen/codex-skin-plugin?style=for-the-badge&logo=github"></a>
+  <a href="https://github.com/trending"><img alt="GitHub Trending" src="https://img.shields.io/badge/GitHub-Trending-F97316?style=for-the-badge&logo=github"></a>
+</p>
+
+[![Star History Chart](https://api.star-history.com/svg?repos=CiE-XinYuChen/codex-skin-plugin&type=Date)](https://star-history.com/#CiE-XinYuChen/codex-skin-plugin&Date)
 
 ## License
 
-- See [`macos/LICENSE`](./macos/LICENSE) (MIT) and [`macos/NOTICE.md`](./macos/NOTICE.md)
-- Unofficial; Codex and related rights belong to their owners.
-- People / IP art in previews is illustrative only — clear rights before commercial redistribution.
-
----
-
-Star it, pick a look, and make Codex yours for today.
+The software is released under MIT; see [LICENSE](./LICENSE). Trademark, demo-asset, and third-party-rights notices are in [macos/NOTICE.md](./macos/NOTICE.md). This project grants no rights to OpenAI, ChatGPT, or Codex trademarks and cannot grant redistribution rights for your theme artwork.

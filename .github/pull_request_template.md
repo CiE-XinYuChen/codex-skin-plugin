@@ -42,7 +42,7 @@ Check what you actually ran. Skip items that do not apply and say so under Notes
 
 - [ ] `macos/tests/run-tests.sh` passed / 已通过
 - [ ] Doctor (optional): `macos/scripts/doctor-macos.sh`
-- [ ] Live verify (if inject/CSS/start path): `verify-dream-skin-macos.sh` or Desktop **Verify**
+- [ ] Live verify (if inject/CSS/start path): `verify-codex-skin-plugin-macos.sh` or Desktop **Verify**
 - [ ] Restore / re-apply smoke (if install/restore/start changed) / 若改了安装恢复启动则做过恢复再应用
 
 ### Windows (when code under `windows/` changes)
@@ -57,7 +57,7 @@ Check what you actually ran. Skip items that do not apply and say so under Notes
 
 ## Security / 安全
 
-- [ ] Does **not** modify official Codex install / asar / signatures / 未修改官方安装与签名
+- [ ] Does **not** modify official ChatGPT.app / asar / signatures / 未修改官方安装与签名
 - [ ] Does **not** silently write API Base URL or keys / 未静默写入 API Base URL 或 Key
 - [ ] CDP remains loopback-oriented (`127.0.0.1`) where applicable / CDP 仍仅本机回环（如适用）
 
