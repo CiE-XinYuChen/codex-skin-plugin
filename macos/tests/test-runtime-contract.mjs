@@ -257,7 +257,7 @@ function executeRenderer(structuralChat, dialogText = "这里没有产品名称"
       modes: { dark: { background: "#101018", text: "#ffffff" } },
       design: { density: "airy", radius: 24, blur: 18 },
     }))
-    .replace("__CODEX_SKIN_PLUGIN_VERSION_JSON__", JSON.stringify("1.2.0"));
+    .replace("__CODEX_SKIN_PLUGIN_VERSION_JSON__", JSON.stringify("1.3.0"));
   const intervals = [];
   const context = {
     window,

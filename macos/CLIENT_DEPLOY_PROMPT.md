@@ -1,11 +1,11 @@
 # Codex Skin Plugin｜客户部署提示词
 
-使用方法：优先发送已签名并公证的 `Codex-Skin-Plugin-1.2.0-macOS-signed-notarized.dmg`。如需 AI 代部署 ZIP，再把完整的 `Codex-Skin-Plugin-1.2.0.zip`、同名 `.zip.sha256`、可信发布页（或独立可信消息）公布的 SHA-256、客户喜欢的主题图片（可选）和下面整段提示词，一起发送给客户自己的 macOS Codex。不要提前删除 ZIP 内的隐藏目录。`.sha256` 只便于核对，不能替代可信来源或发布者签名。
+使用方法：优先发送已签名并公证的 `Codex-Skin-Plugin-1.3.0-macOS-signed-notarized.dmg`。如需 AI 代部署 ZIP，再把完整的 `Codex-Skin-Plugin-1.3.0.zip`、同名 `.zip.sha256`、可信发布页（或独立可信消息）公布的 SHA-256、客户喜欢的主题图片（可选）和下面整段提示词，一起发送给客户自己的 macOS Codex。不要提前删除 ZIP 内的隐藏目录。`.sha256` 只便于核对，不能替代可信来源或发布者签名。
 
 ```text
 你是我这台 Mac 上的 Codex 主题部署工程师。请直接完成部署、自检和实机验收，不要只给教程，也不要在没有验证证据时声称完成。
 
-我随消息上传了“Codex-Skin-Plugin-1.2.0.zip”和同名 SHA-256 文件，并通过可信发布页或独立可信消息提供了预期 SHA-256。如果还有图片附件，请把图片作为我的主题素材；如果没有图片，初次部署保留项目示例主题，之后在对话共创中请主动使用宿主内置 ImageGen 创作原创背景。
+我随消息上传了“Codex-Skin-Plugin-1.3.0.zip”和同名 SHA-256 文件，并通过可信发布页或独立可信消息提供了预期 SHA-256。如果还有图片附件，请把图片作为我的主题素材；如果没有图片，初次部署保留项目示例主题，之后在对话共创中请主动使用宿主内置 ImageGen 创作原创背景。
 
 最终目标：
 - 为合并后的官方 macOS ChatGPT Desktop 应用一套可持续使用、可更换素材、可验证、可一键恢复的主题；
@@ -49,7 +49,7 @@
    `~/.codex/codex-skin-plugin/scripts/customize-theme-macos.sh --image "<图片绝对路径>" --name "我的 Codex Skin Plugin" --no-apply`
    如果我在消息中另写了主题名称、口号或配色，则优先使用我提供的内容。必须让脚本完成图片转换与压缩，不要手工覆盖项目源文件。若没有图片，保留项目内置示例主题。
 
-7. 首次启用本机回环 CDP 需要关闭 ChatGPT，但当前 Codex 任务也会随宿主退出，不能在任务内重启后声称自己还能继续。不要从当前任务直接关闭 ChatGPT。请在完成前六步后明确告诉我双击桌面的 `Codex Skin Plugin.command`，由该独立启动器显示重启确认并完成真实启动；ChatGPT 重新打开后，我会在一个新任务中发送“继续验证”。只允许启动器处理官方 ChatGPT / Codex 及本项目可核验身份的注入守护进程，不得关闭其他应用。
+7. 首次启用本机回环 CDP 需要关闭 ChatGPT，当前 Codex 任务也会随宿主退出，不能声称同一任务能够跨重启继续。完成前六步后，先单独询问我是否授权关闭并重新打开 ChatGPT；得到明确授权后调用 `codex_skin_handoff_restart`，由插件自动打开清单校验过的一次性独立启动器，不要求我双击文件。只有该工具不可用或失败时，才让我双击桌面的 `Codex Skin Plugin.command`。ChatGPT 重新打开后，我会在新任务中发送“继续验证”。只允许启动器处理官方 ChatGPT / Codex 及本项目可核验身份的注入守护进程，不得关闭其他应用。
 
 8. 启动后先运行：
    `~/.codex/codex-skin-plugin/scripts/doctor-macos.sh --require-live`

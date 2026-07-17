@@ -899,6 +899,11 @@ export async function getDesignerState(previewId?: string | null): Promise<Recor
       hotApply: true,
       undo: state.backups.length > 0,
       artworkChoices: ["keep", "bundled", "generated"],
+      restartHandoff: {
+        automaticAfterApproval: true,
+        requiresSeparateAuthorization: true,
+        currentTaskWillEnd: true,
+      },
       themeSharing: {
         importDoesNotApply: true,
         applyRequiresFingerprint: true,

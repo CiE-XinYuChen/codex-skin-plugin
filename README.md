@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.0" src="https://img.shields.io/badge/version-1.2.0-D84F6A?style=flat-square">
+  <img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-D84F6A?style=flat-square">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-ChatGPT.app-111827?style=flat-square&logo=apple">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-10A37F?style=flat-square">
 </p>
@@ -21,7 +21,7 @@
 
 ## 当前版本
 
-**Codex Skin Plugin 1.2.0** 是当前版本；本项目从 1.0.0 建立独立版本序列，不沿用旧 Dream Skin 仓库的版本号或运行标识。
+**Codex Skin Plugin 1.3.0** 是当前版本；本项目从 1.0.0 建立独立版本序列，不沿用旧 Dream Skin 仓库的版本号或运行标识。
 
 | 项目 | 当前支持 |
 | --- | --- |
@@ -29,7 +29,7 @@
 | 界面 | Chat、ChatGPT Work、Codex |
 | 外观 | 独立浅色 / 深色配色，跟随应用外观自动切换 |
 | 当前结构适配基线 | `26.707.91948`（`com.openai.codex`） |
-| Windows | 保留旧实现，尚未与 macOS 1.2.0 功能对齐 |
+| Windows | 保留旧实现，尚未与 macOS 1.3.0 功能对齐 |
 
 官方应用升级后 DOM 可能变化。更新 ChatGPT 后请先运行 Verify；结构探测属于尽力兼容，不代表未经测试的新版本一定可用。
 
@@ -39,17 +39,20 @@
 - **和 AI 共创**：没有提供图片、并让 AI 自由发挥时，ChatGPT 会主动用内置 ImageGen 创作背景，再设计浅色和深色主题；先预览，明确确认后再应用，并保留撤销点。
 - **分享主题**：导出数据型 `.codexskin` 文件；接收者先检查 SHA-256 和内容，再导入主题库，应用是另一项独立确认。
 - **Codex 插件**：把部署 Skill、AI Designer MCP、主题分享工具和完整 macOS 引擎装在同一个插件里。
+- **自动重启交接**：热应用不可用时，用户在对话中单独授权后，Codex 自动打开清单校验过的一次性独立启动器，不再要求用户双击桌面 `.command`。
 - **可恢复**：停止注入并恢复官方外观，不改模型供应商、API Key 或 Base URL。
 
 ## 双击安装 Codex 插件（推荐）
 
-1. 从 [GitHub Releases](https://github.com/CiE-XinYuChen/codex-skin-plugin/releases) 下载 `Codex-Skin-Plugin-1.2.0-macOS-signed-notarized.dmg` 和同名 `.sha256`。
+1. 从 [GitHub Releases](https://github.com/CiE-XinYuChen/codex-skin-plugin/releases) 下载 `Codex-Skin-Plugin-1.3.0-macOS-signed-notarized.dmg` 和同名 `.sha256`。
 2. 核对 SHA-256 后打开 DMG，双击 **Codex Skin Plugin Installer.app**，选择“安装”。
 3. 安装器会注册 marketplace、安装插件与完整主题引擎；最后点击“应用主题并打开 Codex”，由独立安装器安全启动或重启 ChatGPT。新建任务后即可对话调用：
 
 ```text
 使用 codex-skin-plugin 按你喜欢的风格设计一套浅色和深色主题；如果我没有提供图片，请主动使用 ImageGen 创作背景。先预览，不要立即应用。
 ```
+
+主题已保存但热应用不可用时，Codex 会先单独询问是否允许关闭并重新打开 ChatGPT；确认后插件自动交给独立启动器。重启会结束当前任务，应用恢复后请开启新任务验证。
 
 安装器为 Apple Silicon / Intel 通用应用，发布包使用 Developer ID 签名、Apple 公证并 Staple；它不会修改 `ChatGPT.app`、`app.asar` 或关闭 Gatekeeper。受企业策略管理的设备仍需管理员允许本地 marketplace、插件与 MCP。
 
@@ -78,7 +81,7 @@ CHATGPT_NODE_DIR="/Applications/ChatGPT.app/Contents/Resources/cua_node/bin"
 
 ```bash
 cd macos
-./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.2.0.zip"
+./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.3.0.zip"
 ```
 
 构建同时生成 `.sha256`。分发时请把 ZIP、可信渠道发布的 SHA-256 和需要的主题图片一起发送；不要只发送 CSS 或隐藏引擎的一部分。
@@ -88,8 +91,8 @@ cd macos
 在 `macos/` 下构建本地 marketplace 包：
 
 ```bash
-./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.2.0.zip"
-./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.2.0-unsigned.zip"
+./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.3.0.zip"
+./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.3.0-unsigned.zip"
 ```
 
 解压后先把完整 marketplace 移到稳定目录，再执行安装：

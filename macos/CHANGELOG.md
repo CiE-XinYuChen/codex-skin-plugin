@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 — 2026-07-17
+
+### 新增
+
+- AI Designer 新增 `codex_skin_handoff_restart`：主题已确认保存、但本机回环 CDP 尚未启动时，Codex 在取得单独的关闭 / 重启授权后，可自动把重启动作交给独立 Terminal 进程，不再要求用户手动双击桌面 `.command`
+- 新增包内一次性 `Codex Skin Plugin Restart Handoff.command`；它不接受任何参数，等待 MCP 结果返回后重新校验完整引擎发布清单，再以 `--restart-existing` 启动官方 ChatGPT 与主题引擎
+
+### 改进
+
+- 插件 Skill、客户部署提示与安装器文案统一优先使用自动重启交接；桌面启动器仍保留为工具不可用或失败时的可见回退
+- 重启工具明确标记为 destructive、非幂等且不开放任意路径、命令或端口输入；应用主题与授权关闭 ChatGPT 仍是两次独立决定
+
+### 说明
+
+- 自动交接不会让同一个 Codex 任务跨重启继续；ChatGPT 关闭时当前任务仍会结束，应用重新打开后需在新任务中验证主题
+- 仍只处理 OpenAI 官方签名的 `com.openai.codex`、回环 CDP 和本项目清单内文件；不会修改 `ChatGPT.app`、`app.asar`、应用签名、Gatekeeper 或 SIP
+
 ## 1.2.0 — 2026-07-17
 
 ### 新增

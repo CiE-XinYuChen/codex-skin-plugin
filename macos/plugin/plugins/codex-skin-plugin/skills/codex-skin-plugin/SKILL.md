@@ -32,6 +32,7 @@ Resolve the plugin root as two directories above this `SKILL.md`. Use the bundle
 7. Ask for explicit confirmation immediately before applying or undoing a theme. A model-supplied word such as `apply` or `undo` is not proof of consent: model-initiated writes rely on the host's write-tool approval, while clicks in the trusted designer use a short-lived, target-bound, one-use token.
 8. Keep proposals within the designer's constrained theme fields and registered asset choices. Do not generate arbitrary CSS, JavaScript, shell commands, or filesystem paths for execution.
 9. Prefer hot reapply when the verified loopback CDP endpoint is already available.
+10. If the confirmed theme is saved but hot apply is unavailable, explain that closing the host ends the current task and obtain separate explicit authorization to close and reopen ChatGPT. After that authorization, call `codex_skin_handoff_restart`; it opens only the fixed, package-manifest-verified one-shot handoff in an independent Terminal process, accepts no path or command input, and returns before the host exits. Tell the user to open a new task after ChatGPT returns. Use the Desktop `Codex Skin Plugin.command` only as a fallback if the handoff tool is unavailable or fails; do not make manual double-clicking the normal path.
 
 Use the bundled theme-designer MCP tools for state, preview, apply, undo, export, inspection, and import operations when they are available.
 
@@ -66,7 +67,7 @@ Reject unknown fields, malformed hashes, non-JPEG artwork, excessive size or dim
 4. Never disable Gatekeeper or SIP, run `spctl --master-disable`, remove extended attributes outside the selected verified scope, or modify the official application bundle.
 5. Run `<plugin-root>/engine/tests/run-tests.sh --package-mode` and stop on failure. The bundled engine intentionally omits repository-only README and plugin-scaffold checks.
 6. Run `<plugin-root>/engine/scripts/install-codex-skin-plugin-macos.sh --no-launch`.
-7. If verified loopback CDP is already available, hot reapply without restarting. Otherwise obtain explicit authorization, but never stop or restart ChatGPT directly from the current ChatGPT / Codex task and claim the same task will continue: closing the host terminates its own task before the injector can start. Use the signed installer's independent final action, or tell the user to finish the current task and double-click the generated Desktop `Codex Skin Plugin.command`, whose trusted prompt performs the restart outside the host.
+7. If verified loopback CDP is already available, hot reapply without restarting. Otherwise obtain separate explicit authorization to close and reopen ChatGPT, then prefer `codex_skin_handoff_restart`, whose fixed manifest-verified `.command` runs in an independent Terminal process. Never stop or restart ChatGPT directly from the current task or claim the task will continue: closing the host terminates it. The signed installer's final action and the generated Desktop `Codex Skin Plugin.command` remain independent fallbacks.
 8. After the external launch succeeds, use a new Codex task to run the bundled doctor and surface verification. Report the Light / Dark × Chat / Work / Codex matrix separately; do not infer untested cells from one successful surface.
 
 The preparation helper validates either the complete marketplace manifest or the self-contained plugin-root manifest first. It removes only `com.apple.quarantine` from that exact verified scope, preserves `com.apple.provenance` and unrelated filesystem metadata, and never walks above a plugin-only package.
@@ -80,7 +81,8 @@ Use the AI Designer undo tool for the latest confirmed theme application. For a 
 ## Guardrails
 
 - Connect only to a verified loopback CDP target with the expected ChatGPT application identity.
-- Never use an in-host task as the process responsible for restarting that same host; cross the restart boundary through the signed installer or generated Desktop launcher.
+- Never use an in-host task as the process responsible for restarting that same host; cross the restart boundary through the destructive host-approved `codex_skin_handoff_restart` tool, the signed installer, or the generated Desktop launcher.
+- Restart handoff must accept no model-chosen path, command, port, or fixed confirmation literal. It may open only the package-owned, release-manifest-verified one-shot command after separate explicit restart authorization.
 - Do not edit the official app bundle, `app.asar`, signatures, API configuration, or user conversations.
 - Preserve native controls and accessibility behavior in both light and dark modes.
 - Require release-manifest verification before any scoped quarantine removal.

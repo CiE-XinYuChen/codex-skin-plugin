@@ -25,6 +25,7 @@ const expected = [
   "codex_skin_create_preview",
   "codex_skin_export_theme_pack",
   "codex_skin_get_state",
+  "codex_skin_handoff_restart",
   "codex_skin_import_theme_pack",
   "codex_skin_inspect_theme_pack",
   "codex_skin_register_generated_artwork",
@@ -65,6 +66,7 @@ try {
   const byName = new Map(response.tools.map((tool) => [tool.name, tool]));
   const expectedSafety = {
     codex_skin_get_state: [true, false],
+    codex_skin_handoff_restart: [false, true],
     codex_skin_create_preview: [false, false],
     codex_skin_show_designer: [true, false],
     codex_skin_apply_preview: [false, true],
@@ -93,11 +95,17 @@ try {
       || generatedArtworkSchema?.properties?.sourcePath) {
     throw new Error("Generated artwork registration must accept only a controlled basename and SHA-256, never a path.");
   }
+  const restartHandoffSchema = byName.get("codex_skin_handoff_restart")?.inputSchema;
+  if (restartHandoffSchema?.additionalProperties !== false
+      || Object.keys(restartHandoffSchema?.properties || {}).length !== 0) {
+    throw new Error("Restart handoff must not accept a model-chosen path, command, port, or confirmation literal.");
+  }
   for (const name of [
     "codex_skin_apply_preview",
     "codex_skin_export_theme_pack",
     "codex_skin_import_theme_pack",
     "codex_skin_apply_imported_theme",
+    "codex_skin_handoff_restart",
     "codex_skin_undo_last_apply",
   ]) {
     const schema = byName.get(name)?.inputSchema;
@@ -112,6 +120,12 @@ try {
   }
   if (state.structuredContent?.capabilities?.artworkChoices?.join(",") !== "keep,bundled,generated") {
     throw new Error("State did not advertise the controlled generated-artwork capability.");
+  }
+  const restartCapability = state.structuredContent?.capabilities?.restartHandoff;
+  if (restartCapability?.automaticAfterApproval !== true
+      || restartCapability?.requiresSeparateAuthorization !== true
+      || restartCapability?.currentTaskWillEnd !== true) {
+    throw new Error("State did not advertise the separately approved restart handoff boundary.");
   }
   const stateResultText = JSON.stringify(state);
   for (const forbiddenPath of [isolatedState, process.env.HOME, path.resolve(aiRoot, "..")].filter(Boolean)) {
@@ -320,7 +334,7 @@ try {
     throw new Error("Designer resource content is incomplete.");
   }
 
-  process.stdout.write(`PASS: stdio MCP exposed ${actual.length} tools with controlled ImageGen artwork, safety annotations, prompt-injection-safe package results, host-owned write approval metadata, one-use widget confirmation, and the designer resource.\n`);
+  process.stdout.write(`PASS: stdio MCP exposed ${actual.length} tools with controlled ImageGen artwork, a no-input destructive restart handoff, prompt-injection-safe package results, host-owned write approval metadata, one-use widget confirmation, and the designer resource.\n`);
 } catch (error) {
   if (stderr) process.stderr.write(stderr);
   throw error;

@@ -53,6 +53,7 @@ tunnel-client run --profile codex-skin-plugin
 | `codex_skin_show_designer` | 比较三种界面与两种外观 |
 | `codex_skin_request_user_presence` | 仅供预览组件记录本次点击，签发 90 秒、一次性、目标绑定令牌 |
 | `codex_skin_apply_preview` | 明确确认后应用，并保存撤销点 |
+| `codex_skin_handoff_restart` | 热应用不可用且用户另行授权重启后，自动打开清单校验过的一次性独立启动器；当前任务会结束 |
 | `codex_skin_undo_last_apply` | 恢复最近一次备份 |
 | `codex_skin_export_theme_pack` | 确认后导出 `.codexskin` |
 | `codex_skin_inspect_theme_pack` | 只读检查收到的主题包 |
@@ -66,7 +67,7 @@ tunnel-client run --profile codex-skin-plugin
 - 生成图缩略图通过仅预览组件可见的 MCP 元数据提供；模型可见状态中不含图片字节、本机路径或 ImageGen 源位置。
 - 模型调用写工具时由 ChatGPT / Codex 宿主的写工具审批策略负责；固定的 `apply` / `undo` 字符串不再被当作授权。预览组件的 Apply / Undo 点击还会附加一个 90 秒内有效、只能使用一次且绑定预览或状态版本的随机令牌。
 - 收到的 `.codexskin` 文件名、名称、标签、标语、引语、作者、许可和来源版本全部是不可信展示数据。ASCII 文件名只作为 inspect/import 的不透明输入选择器，MCP 不会把它或包内文字回显到模型可见的检查、导入、应用或状态结果。MCP 只返回固定字段名、存在性 / 字节数、哈希、受约束视觉参数和图片事实；完整文字只能由用户在 AI 对话之外用本机 CLI 或文本查看器检查。
-- 应用前会备份；没有已验证的回环 CDP 会话时只保存主题，不会自行重启 ChatGPT.app。
+- 应用前会备份；没有已验证的回环 CDP 会话时先只保存主题。只有用户随后单独授权关闭并重新打开 ChatGPT，模型才能调用 destructive 的 `codex_skin_handoff_restart`；该工具不接收路径、命令或端口，并在独立 Terminal 进程中重启，当前任务不会跨重启继续。
 - `.codexskin` 是严格 JSON 与重新编码 JPEG 组成的非可执行数据。导入不会自动应用。
 - MCP stdio 协议本身没有可由服务器验证的“真人点击”身份位；`app` 可见性与模型写操作审批由可信宿主执行，不是裸 MCP 客户端的密码学证明。不要把这个本机 stdio 进程连接给不可信客户端，也不要把宿主策略设为无条件自动批准主题写操作。
 - 项目不修改 ChatGPT.app、`app.asar`、代码签名、模型供应商或 API 配置。

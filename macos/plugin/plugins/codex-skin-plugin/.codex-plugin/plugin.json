@@ -1,6 +1,6 @@
 {
   "name": "codex-skin-plugin",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Safely co-design, share, install, verify, and restore light/dark ChatGPT desktop themes for Chat, Work, and Codex.",
   "author": {
     "name": "CiE-XinYuChen",
@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Codex Skin Plugin",
     "shortDescription": "ImageGen-powered, shareable desktop themes",
-    "longDescription": "Proactively create original backgrounds with built-in ImageGen, co-design separate light and dark themes, preview Chat, Work, and Codex, safely share data-only theme packs, then apply with explicit confirmation through verified loopback CDP.",
+    "longDescription": "Proactively create original backgrounds with built-in ImageGen, co-design separate light and dark themes, preview Chat, Work, and Codex, safely share data-only theme packs, then apply through verified loopback CDP with an optional explicitly approved automatic restart handoff.",
     "developerName": "CiE-XinYuChen",
     "category": "Productivity",
     "capabilities": [

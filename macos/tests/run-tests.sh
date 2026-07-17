@@ -87,7 +87,7 @@ trap '/bin/rm -rf "$TMP"' EXIT
 PAYLOAD_JSON="$("$NODE" "$ROOT/scripts/injector.mjs" --check-payload --theme-dir "$TMP/theme")"
 "$NODE" -e '
   const value = JSON.parse(process.argv[1]);
-  if (!value.pass || value.version !== "1.2.0" || value.testedAppBaseline !== "26.707.91948" ||
+  if (!value.pass || value.version !== "1.3.0" || value.testedAppBaseline !== "26.707.91948" ||
       value.themeName !== "测试主题" || value.imageBytes < 1 ||
       JSON.stringify(value.supportedSurfaces) !== JSON.stringify(["chat", "work", "codex"])) process.exit(1);
 ' "$PAYLOAD_JSON"
@@ -151,7 +151,43 @@ if "$ROOT/scripts/verify-release-manifest.sh" "$MANIFEST_CASE" >/dev/null 2>&1; 
   exit 1
 fi
 
-/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.2.0" ]' _ "$ROOT"
+# The restart boundary is a fixed, no-argument external handoff. It must
+# revalidate its complete engine root before forwarding only
+# --restart-existing to the trusted launcher.
+HANDOFF_CASE="$TMP/restart-handoff"
+HANDOFF_CAPTURE="$TMP/restart-handoff-args.txt"
+/bin/mkdir -p "$HANDOFF_CASE/scripts"
+/bin/cp "$ROOT/Codex Skin Plugin Restart Handoff.command" "$HANDOFF_CASE/"
+/bin/cp "$ROOT/scripts/verify-release-manifest.sh" "$HANDOFF_CASE/scripts/"
+/bin/cp "$ROOT/scripts/write-release-manifest.sh" "$HANDOFF_CASE/scripts/"
+/usr/bin/printf '%s\n' \
+  '#!/bin/bash' \
+  'set -euo pipefail' \
+  '/usr/bin/printf "%s\n" "$*" > "${HANDOFF_CAPTURE:?}"' \
+  > "$HANDOFF_CASE/scripts/start-codex-skin-plugin-macos.sh"
+/bin/chmod 700 \
+  "$HANDOFF_CASE/Codex Skin Plugin Restart Handoff.command" \
+  "$HANDOFF_CASE/scripts/verify-release-manifest.sh" \
+  "$HANDOFF_CASE/scripts/write-release-manifest.sh" \
+  "$HANDOFF_CASE/scripts/start-codex-skin-plugin-macos.sh"
+"$HANDOFF_CASE/scripts/write-release-manifest.sh" "$HANDOFF_CASE" >/dev/null
+CODEX_SKIN_HANDOFF_TEST_MODE=1 HANDOFF_CAPTURE="$HANDOFF_CAPTURE" \
+  "$HANDOFF_CASE/Codex Skin Plugin Restart Handoff.command" >/dev/null
+[ "$(/bin/cat "$HANDOFF_CAPTURE")" = "--restart-existing" ] \
+  || { printf 'Restart handoff forwarded unexpected arguments.\n' >&2; exit 1; }
+if CODEX_SKIN_HANDOFF_TEST_MODE=1 HANDOFF_CAPTURE="$HANDOFF_CAPTURE" \
+  "$HANDOFF_CASE/Codex Skin Plugin Restart Handoff.command" unexpected >/dev/null 2>&1; then
+  printf 'Restart handoff accepted an argument.\n' >&2
+  exit 1
+fi
+/usr/bin/printf 'tampered\n' >> "$HANDOFF_CASE/scripts/start-codex-skin-plugin-macos.sh"
+if CODEX_SKIN_HANDOFF_TEST_MODE=1 HANDOFF_CAPTURE="$HANDOFF_CAPTURE" \
+  "$HANDOFF_CASE/Codex Skin Plugin Restart Handoff.command" >/dev/null 2>&1; then
+  printf 'Restart handoff accepted a tampered engine root.\n' >&2
+  exit 1
+fi
+
+/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.3.0" ]' _ "$ROOT"
 
 # A reader/startup must wait while another process has temporarily displaced
 # the active theme during an atomic swap. It must not recreate the bundled
@@ -502,6 +538,12 @@ if [ "$TEST_MODE" = "repo" ]; then
   /usr/bin/grep -q 'codex_skin_inspect_theme_pack' "$ROOT/ai-designer/src/server.ts"
   /usr/bin/grep -q 'codex_skin_import_theme_pack' "$ROOT/ai-designer/src/server.ts"
   /usr/bin/grep -q 'codex_skin_apply_imported_theme' "$ROOT/ai-designer/src/server.ts"
+  /usr/bin/grep -q 'codex_skin_handoff_restart' "$ROOT/ai-designer/src/server.ts"
+  /usr/bin/grep -q 'spawn("/usr/bin/open", \["-b", "com.apple.Terminal", RESTART_HANDOFF_PATH\]' "$ROOT/ai-designer/src/server.ts"
+  [ -x "$ROOT/Codex Skin Plugin Restart Handoff.command" ]
+  /bin/bash -n "$ROOT/Codex Skin Plugin Restart Handoff.command"
+  /usr/bin/grep -q 'verify-release-manifest.sh' "$ROOT/Codex Skin Plugin Restart Handoff.command"
+  /usr/bin/grep -q -- '--restart-existing' "$ROOT/Codex Skin Plugin Restart Handoff.command"
   /usr/bin/grep -q 'StdioServerTransport' "$ROOT/ai-designer/src/server.ts"
   [ -x "$ROOT/ai-designer/node_modules/.bin/tsc" ] \
     || { printf 'AI Designer dependencies are missing; run npm ci in %s/ai-designer.\n' "$ROOT" >&2; exit 1; }
@@ -572,7 +614,9 @@ if [ "$TEST_MODE" = "repo" ]; then
     printf 'Status still relies on an unreliable exact ChatGPT process name.\n' >&2
     exit 1
   fi
-  /usr/bin/grep -q 'never stop or restart ChatGPT directly from the current ChatGPT / Codex task' \
+  /usr/bin/grep -q 'Never stop or restart ChatGPT directly from the current task' \
+    "$PLUGIN_ROOT/skills/codex-skin-plugin/SKILL.md"
+  /usr/bin/grep -q 'codex_skin_handoff_restart' \
     "$PLUGIN_ROOT/skills/codex-skin-plugin/SKILL.md"
   SDK="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
   CLANG="$(/usr/bin/xcrun --find clang)"

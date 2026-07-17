@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const FORMAT = "codex-skin-theme";
 const FORMAT_VERSION = 1;
-const PROJECT_VERSION = "1.2.0";
+const PROJECT_VERSION = "1.3.0";
 const MAX_PACKAGE_BYTES = 22 * 1024 * 1024;
 const MAX_ARTWORK_BYTES = 16 * 1024 * 1024;
 const MAX_THEME_BYTES = 256 * 1024;

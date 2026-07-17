@@ -1,4 +1,4 @@
-# QA inventory — Codex Skin Plugin 1.2.0
+# QA inventory — Codex Skin Plugin 1.3.0
 
 This is the acceptance checklist for the new `codex-skin-plugin` release line. Reports from the former Dream Skin repository are not evidence for this release.
 
@@ -12,6 +12,7 @@ This is the acceptance checklist for the new `codex-skin-plugin` release line. R
 6. Decorative layers use `pointer-events: none`; no screenshot or raster UI is used as an overlay.
 7. Route changes and renderer reloads reapply the current theme while the verified injector runs.
 8. The official application signature and `app.asar` remain unchanged. Restore removes live DOM/CSS and closes the themed CDP session after restart.
+9. A cold apply asks for separate restart authorization, then uses the fixed manifest-verified external handoff without requiring a Desktop `.command` double-click; the original task never claims to survive the host restart.
 
 ## Isolated automated checks
 
@@ -31,7 +32,7 @@ These isolated checks do not replace the live matrix below.
 
 ## What the live verifier enforces
 
-- injected version is `1.2.0`, plugin CSS and decorative chrome are present, and decoration is non-interactive;
+- injected version is `1.3.0`, plugin CSS and decorative chrome are present, and decoration is non-interactive;
 - native sidebar and composer are visible and there is no horizontal document overflow;
 - product / surface markers are one of Chat, Work, or Codex and the native mode switch remains visible;
 - Chat has a visible native dialog and composer;

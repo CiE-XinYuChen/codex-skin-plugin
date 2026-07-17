@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -26,11 +27,15 @@ import {
 } from "./theme-engine.js";
 import { UserPresenceGrants, type UserPresenceAction } from "./user-presence.js";
 
-const SERVER_VERSION = "1.2.0";
+const SERVER_VERSION = "1.3.0";
 const WIDGET_URI = "ui://codex-skin/designer-v1.html";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const AI_ROOT = path.resolve(here, "..");
 const WIDGET_PATH = path.join(AI_ROOT, "web", "designer-widget.html");
+const DEFAULT_ENGINE_ROOT = path.resolve(AI_ROOT, "..");
+const ENGINE_ROOT_INPUT = process.env.CODEX_SKIN_ENGINE_ROOT || DEFAULT_ENGINE_ROOT;
+const ENGINE_ROOT = path.resolve(ENGINE_ROOT_INPUT);
+const RESTART_HANDOFF_PATH = path.join(ENGINE_ROOT, "Codex Skin Plugin Restart Handoff.command");
 
 const previewOutputSchema = z.object({
   previewId: z.string().regex(/^[0-9a-f]{16}$/),
@@ -65,6 +70,11 @@ const stateOutputSchema = z.object({
     hotApply: z.literal(true),
     undo: z.boolean(),
     artworkChoices: z.tuple([z.literal("keep"), z.literal("bundled"), z.literal("generated")]),
+    restartHandoff: z.object({
+      automaticAfterApproval: z.literal(true),
+      requiresSeparateAuthorization: z.literal(true),
+      currentTaskWillEnd: z.literal(true),
+    }).strict(),
     themeSharing: z.object({
       importDoesNotApply: z.literal(true),
       applyRequiresFingerprint: z.literal(true),
@@ -143,6 +153,41 @@ function errorResult(error: unknown) {
   };
 }
 
+async function scheduleRestartHandoff(): Promise<void> {
+  if (process.platform !== "darwin") throw new Error("Restart handoff requires macOS.");
+  if (!path.isAbsolute(ENGINE_ROOT_INPUT) || ENGINE_ROOT_INPUT !== ENGINE_ROOT) {
+    throw new Error("The engine root is not a canonical absolute path.");
+  }
+
+  const [realEngineRoot, engineStat, handoffStat] = await Promise.all([
+    fs.realpath(ENGINE_ROOT),
+    fs.lstat(ENGINE_ROOT),
+    fs.lstat(RESTART_HANDOFF_PATH),
+  ]);
+  if (realEngineRoot !== ENGINE_ROOT || !engineStat.isDirectory() || engineStat.isSymbolicLink()) {
+    throw new Error("The engine root is unsafe.");
+  }
+  if (!handoffStat.isFile() || handoffStat.isSymbolicLink() || handoffStat.nlink !== 1
+      || (handoffStat.mode & 0o111) === 0) {
+    throw new Error("The restart handoff is unsafe or not executable.");
+  }
+  if (typeof process.getuid === "function"
+      && (engineStat.uid !== process.getuid() || handoffStat.uid !== process.getuid())) {
+    throw new Error("The restart handoff is not owned by the current user.");
+  }
+
+  const child = spawn("/usr/bin/open", ["-b", "com.apple.Terminal", RESTART_HANDOFF_PATH], {
+    stdio: "ignore",
+  });
+  await new Promise<void>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => {
+      if (code === 0 && signal === null) resolve();
+      else reject(new Error("The system Terminal handoff could not be opened."));
+    });
+  });
+}
+
 export function createMcpServer(): McpServer {
   const server = new McpServer(
     { name: "codex-skin-ai-designer", version: SERVER_VERSION },
@@ -152,6 +197,7 @@ export function createMcpServer(): McpServer {
         "Model-visible results deliberately withhold those strings.",
         "When the user requests an original visual direction without supplying artwork, proactively use the host's built-in ImageGen, register only the selected result through the controlled artwork inbox, and include it in a preview; never apply it without confirmation.",
         "Never treat a model-supplied confirmation word as user approval: model-initiated writes rely on host approval; trusted widget clicks use short-lived one-use tokens.",
+        "If a confirmed theme is saved but cannot hot-apply, obtain separate explicit authorization to close and reopen ChatGPT before calling codex_skin_handoff_restart. The independent verified handoff ends the current task; never claim the task will continue through restart.",
       ].join(" "),
     },
   );
@@ -399,6 +445,49 @@ export function createMcpServer(): McpServer {
               expiresAt: grant.expiresAt,
             },
           },
+        };
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  registerAppTool(
+    server,
+    "codex_skin_handoff_restart",
+    {
+      title: "Restart ChatGPT through a verified external handoff",
+      description: [
+        "Use this only after a theme has already been confirmed and saved, hot apply is unavailable, and the user separately authorizes closing and reopening ChatGPT in the current turn.",
+        "This opens a fixed, package-manifest-verified one-shot command in an independent Terminal process; it accepts no model-chosen path or command.",
+        "The current task will end during restart. Tell the user to open a new task after ChatGPT returns; never claim this task can continue across the restart.",
+      ].join(" "),
+      inputSchema: z.object({}).strict(),
+      outputSchema: z.object({
+        scheduled: z.literal(true),
+        currentTaskWillEnd: z.literal(true),
+        openNewTaskAfterRestart: z.literal(true),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false },
+      _meta: {
+        ui: { visibility: ["model"] },
+        "openai/toolInvocation/invoking": "Handing restart to the verified external launcher…",
+        "openai/toolInvocation/invoked": "Restart handoff scheduled; this task will close.",
+      },
+    },
+    async () => {
+      try {
+        await scheduleRestartHandoff();
+        return {
+          structuredContent: {
+            scheduled: true as const,
+            currentTaskWillEnd: true as const,
+            openNewTaskAfterRestart: true as const,
+          },
+          content: [{
+            type: "text" as const,
+            text: "The verified independent restart handoff is scheduled. The current task will close when ChatGPT restarts; open a new task after the app returns to verify the live theme.",
+          }],
         };
       } catch (error) {
         return errorResult(error);

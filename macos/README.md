@@ -22,7 +22,7 @@ This project injects through **local loopback CDP**. It does **not** modify the 
 
 ## Recommended signed installer
 
-Download `Codex-Skin-Plugin-1.2.0-macOS-signed-notarized.dmg` and its `.sha256` from the GitHub release. Verify the hash, open the DMG, then double-click **Codex Skin Plugin Installer.app**.
+Download `Codex-Skin-Plugin-1.3.0-macOS-signed-notarized.dmg` and its `.sha256` from the GitHub release. Verify the hash, open the DMG, then double-click **Codex Skin Plugin Installer.app**.
 
 The universal Developer ID application validates the bundled marketplace, installs and enables the plugin, deploys the complete engine at `~/.codex/codex-skin-plugin`, then offers to start or restart ChatGPT with loopback CDP before opening the official `codex://plugins/install/...` page. Because this final action runs in the independent installer, it is not interrupted when ChatGPT exits. Start a new Codex task before the first conversation.
 
@@ -74,6 +74,7 @@ The Codex plugin starts AI Designer automatically over local stdio. `Codex Skin 
 - When no image is supplied and you invite the AI's own visual direction, the skill proactively uses the host's built-in ImageGen. The selected result enters through a fixed inbox plus basename / SHA-256 verification, is pixel-reencoded without source metadata, and is referenced by an immutable artwork ID rather than an arbitrary path.
 - The preview widget can switch product surface and appearance without changing the active theme.
 - Apply creates a local undo point; retrying the same preview is idempotent.
+- If hot apply is unavailable, Codex asks separately for restart permission and can call `codex_skin_handoff_restart`. The tool opens only the package-owned, manifest-verified one-shot `.command` in an independent Terminal process, so no Desktop double-click is needed. The current task still ends during restart; verify from a new task.
 - The model can choose constrained design tokens, but cannot inject arbitrary CSS, scripts, or file paths.
 - For a ChatGPT custom App, use OpenAI Secure MCP Tunnel with the launcher's `--stdio` mode. The private MCP stays off the public internet; this project does not expose an HTTP listener or use URL query secrets.
 
@@ -84,8 +85,8 @@ Setup and tool details: [`ai-designer/README.md`](./ai-designer/README.md).
 Build the local marketplace ZIP:
 
 ```bash
-./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.2.0.zip"
-./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.2.0-unsigned.zip"
+./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.3.0.zip"
+./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.3.0-unsigned.zip"
 ```
 
 After extracting it, move the complete marketplace to a stable directory, then prepare and install the plugin:
@@ -113,7 +114,7 @@ Plugin distribution and theme sharing are separate:
 
 ## Share themes safely
 
-Version 1.2.0 can export the active theme as a data-only `.codexskin` file and import packs shared by other users:
+Version 1.3.0 can export the active theme as a data-only `.codexskin` file and import packs shared by other users:
 
 ```bash
 # Export from the installed engine
@@ -145,7 +146,7 @@ Only share artwork you have permission to redistribute. Use `--author` and `--li
 To build the “double-click install” folder layout for non-git users:
 
 ```bash
-./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.2.0.zip"
+./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.3.0.zip"
 ```
 
 That ZIP contains a visible installer plus a hidden `.codex-skin-plugin` engine. Do not ship only CSS/images.

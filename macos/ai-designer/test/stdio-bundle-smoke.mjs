@@ -138,6 +138,7 @@ try {
     "codex_skin_create_preview",
     "codex_skin_export_theme_pack",
     "codex_skin_get_state",
+    "codex_skin_handoff_restart",
     "codex_skin_import_theme_pack",
     "codex_skin_inspect_theme_pack",
     "codex_skin_register_generated_artwork",
@@ -166,11 +167,20 @@ try {
       || !generatedArtworkTool?.inputSchema?.properties?.expectedSha256) {
     throw new Error("Bundled MCP lost the controlled generated-artwork boundary.");
   }
+  const restartHandoffTool = tools.tools.find((tool) => tool.name === "codex_skin_handoff_restart");
+  if (restartHandoffTool?.annotations?.readOnlyHint !== false
+      || restartHandoffTool?.annotations?.destructiveHint !== true
+      || restartHandoffTool?.annotations?.openWorldHint !== false
+      || restartHandoffTool?.inputSchema?.additionalProperties !== false
+      || Object.keys(restartHandoffTool?.inputSchema?.properties || {}).length !== 0) {
+    throw new Error("Bundled MCP lost the explicit destructive boundary for restart handoff.");
+  }
   for (const name of [
     "codex_skin_apply_preview",
     "codex_skin_export_theme_pack",
     "codex_skin_import_theme_pack",
     "codex_skin_apply_imported_theme",
+    "codex_skin_handoff_restart",
     "codex_skin_undo_last_apply",
   ]) {
     const tool = tools.tools.find((candidate) => candidate.name === name);
@@ -199,12 +209,18 @@ try {
   if (state.structuredContent?.capabilities?.artworkChoices?.join(",") !== "keep,bundled,generated") {
     throw new Error("Bundled MCP state omitted generated artwork capability.");
   }
+  const restartCapability = state.structuredContent?.capabilities?.restartHandoff;
+  if (restartCapability?.automaticAfterApproval !== true
+      || restartCapability?.requiresSeparateAuthorization !== true
+      || restartCapability?.currentTaskWillEnd !== true) {
+    throw new Error("Bundled MCP state omitted the separately approved restart handoff boundary.");
+  }
   const serialized = JSON.stringify(state);
   for (const forbiddenPath of [home, stateRoot, engineRoot]) {
     if (serialized.includes(forbiddenPath)) throw new Error(`Bundled MCP exposed a local path: ${forbiddenPath}`);
   }
 
-  process.stdout.write(`PASS: stdio-only offline AI Designer rejected a missing transport flag, returned a nonresident launcher guide, and exposed ${names.length} MCP tools plus its widget.\n`);
+  process.stdout.write(`PASS: stdio-only offline AI Designer rejected a missing transport flag, returned a nonresident launcher guide, and exposed ${names.length} MCP tools including the no-input destructive restart handoff plus its widget.\n`);
 } catch (error) {
   if (stderr) process.stderr.write(stderr);
   throw error;
