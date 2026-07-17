@@ -1,6 +1,10 @@
 # Codex Skin Plugin
 
 <p align="center">
+  <img src="docs/images/codex-skin-plugin-icon.png" alt="Codex Skin Plugin icon" width="180">
+</p>
+
+<p align="center">
   <strong>Design and apply coordinated light and dark themes to Chat, Work, and Codex through conversation.</strong>
 </p>
 

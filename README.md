@@ -1,6 +1,10 @@
 # Codex Skin Plugin
 
 <p align="center">
+  <img src="docs/images/codex-skin-plugin-icon.png" alt="Codex Skin Plugin 图标" width="180">
+</p>
+
+<p align="center">
   <strong>通过对话，为 ChatGPT.app 的 Chat、Work 与 Codex 设计并应用浅色 / 深色主题。</strong>
 </p>
 
