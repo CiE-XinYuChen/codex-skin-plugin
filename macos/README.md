@@ -20,6 +20,14 @@ This project injects through **local loopback CDP**. It does **not** modify the 
 - Official ChatGPT desktop app installed and launched at least once (`~/.codex/config.toml` exists)
 - No global Node.js install required (uses the app’s signed bundled Node after validation)
 
+## Recommended signed installer
+
+Download `Codex-Skin-Plugin-1.2.0-macOS-signed-notarized.dmg` and its `.sha256` from the GitHub release. Verify the hash, open the DMG, then double-click **Codex Skin Plugin Installer.app**.
+
+The universal Developer ID application validates the bundled marketplace, installs and enables the plugin, deploys the complete engine at `~/.codex/codex-skin-plugin`, then offers to start or restart ChatGPT with loopback CDP before opening the official `codex://plugins/install/...` page. Because this final action runs in the independent installer, it is not interrupted when ChatGPT exits. Start a new Codex task before the first conversation.
+
+The signed installer never modifies ChatGPT.app or disables Gatekeeper. It writes only to the current user's `~/.codex`, `~/Library/Application Support/CodexSkinPlugin`, and the five documented Desktop launchers. It removes `com.apple.quarantine` only from the verified copy installed under `~/.codex`.
+
 ## Quick start (from this repo)
 
 ```bash
@@ -63,6 +71,7 @@ Install location after step 3:
 The Codex plugin starts AI Designer automatically over local stdio. `Codex Skin Plugin - AI Designer.command` now shows the safe connection guide instead of opening a network listener. The tools let ChatGPT design a theme from your conversation, preview it across Chat / Work / Codex, and apply it only after your confirmation.
 
 - Every proposal includes separate readable light and dark palettes.
+- When no image is supplied and you invite the AI's own visual direction, the skill proactively uses the host's built-in ImageGen. The selected result enters through a fixed inbox plus basename / SHA-256 verification, is pixel-reencoded without source metadata, and is referenced by an immutable artwork ID rather than an arbitrary path.
 - The preview widget can switch product surface and appearance without changing the active theme.
 - Apply creates a local undo point; retrying the same preview is idempotent.
 - The model can choose constrained design tokens, but cannot inject arbitrary CSS, scripts, or file paths.
@@ -75,16 +84,17 @@ Setup and tool details: [`ai-designer/README.md`](./ai-designer/README.md).
 Build the local marketplace ZIP:
 
 ```bash
-./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.0.0.zip"
+./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.2.0.zip"
+./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.2.0-unsigned.zip"
 ```
 
 After extracting it, move the complete marketplace to a stable directory, then prepare and install the plugin:
 
 ```bash
 DOWNLOADED_MARKETPLACE="$HOME/Downloads/Codex Skin Plugin"
-PLUGIN_MARKETPLACE="$HOME/.codex/marketplaces/codex-skin-plugin-1.0.0"
+PLUGIN_MARKETPLACE="$HOME/.codex/marketplaces/codex-skin-plugin"
 /bin/mkdir -p "$HOME/.codex/marketplaces"
-[ ! -e "$PLUGIN_MARKETPLACE" ] || { echo "Target already exists: $PLUGIN_MARKETPLACE" >&2; exit 1; }
+[ ! -e "$PLUGIN_MARKETPLACE" ] || { echo "Target already exists; use the signed installer for safe upgrades: $PLUGIN_MARKETPLACE" >&2; exit 1; }
 /bin/mv "$DOWNLOADED_MARKETPLACE" "$PLUGIN_MARKETPLACE"
 /bin/bash "$PLUGIN_MARKETPLACE/plugins/codex-skin-plugin/scripts/prepare-plugin-macos.sh" --prompt
 codex plugin marketplace add "$PLUGIN_MARKETPLACE"
@@ -103,7 +113,7 @@ Plugin distribution and theme sharing are separate:
 
 ## Share themes safely
 
-Version 1.0.0 can export the active theme as a data-only `.codexskin` file and import packs shared by other users:
+Version 1.2.0 can export the active theme as a data-only `.codexskin` file and import packs shared by other users:
 
 ```bash
 # Export from the installed engine
@@ -135,7 +145,7 @@ Only share artwork you have permission to redistribute. Use `--author` and `--li
 To build the “double-click install” folder layout for non-git users:
 
 ```bash
-./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.0.0.zip"
+./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.2.0.zip"
 ```
 
 That ZIP contains a visible installer plus a hidden `.codex-skin-plugin` engine. Do not ship only CSS/images.

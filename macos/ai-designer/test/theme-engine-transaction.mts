@@ -91,6 +91,57 @@ try {
     "Free-form AI rationale must not be persisted in preview state.",
   );
 
+  const generatedInbox = path.join(stateRoot, "generated-artwork", "inbox");
+  const generatedFileName = `imagegen-selected${path.extname(bundledImage).toLowerCase()}`;
+  const generatedInboxFile = path.join(generatedInbox, generatedFileName);
+  await fs.copyFile(path.join(engineRoot, "assets", bundledImage), generatedInboxFile);
+  const generatedSource = await fs.readFile(generatedInboxFile);
+  const generatedSourceSha256 = crypto.createHash("sha256").update(generatedSource).digest("hex");
+  await assert.rejects(
+    engine.registerGeneratedArtwork("../outside.png", generatedSourceSha256),
+    /safe image basename/,
+  );
+  await assert.rejects(
+    engine.registerGeneratedArtwork(generatedFileName, "0".repeat(64)),
+    /changed after its SHA-256/,
+  );
+  const generatedSymlinkName = `imagegen-symlink${path.extname(bundledImage).toLowerCase()}`;
+  await fs.symlink(generatedFileName, path.join(generatedInbox, generatedSymlinkName));
+  await assert.rejects(
+    engine.registerGeneratedArtwork(generatedSymlinkName, generatedSourceSha256),
+    /regular file/,
+  );
+
+  const registered = await engine.registerGeneratedArtwork(generatedFileName, generatedSourceSha256);
+  assert.match(String(registered.artworkId), /^generated-[0-9a-f]{64}$/);
+  assert.equal(registered.mediaType, "image/jpeg");
+  assert.ok(Number(registered.width) > 0 && Number(registered.height) > 0);
+  const registeredAgain = await engine.registerGeneratedArtwork(generatedFileName, generatedSourceSha256);
+  assert.equal(registeredAgain.artworkId, registered.artworkId);
+  assert.equal(registeredAgain.alreadyRegistered, true);
+  await assert.rejects(
+    engine.createPreview({ ...draft("Missing Generated ID", "#B52342"), artwork: "generated" }),
+    /generatedArtworkId is required/,
+  );
+  const generatedPreview = await engine.createPreview({
+    ...draft("ImageGen Preview", "#B52342"),
+    artwork: "generated" as const,
+    generatedArtworkId: String(registered.artworkId),
+  });
+  const generatedMetadata = await engine.getPreviewArtworkMetadata(generatedPreview.previewId);
+  assert.equal(generatedMetadata?.previewId, generatedPreview.previewId);
+  assert.equal(generatedMetadata?.artworkId, registered.artworkId);
+  assert.match(String(generatedMetadata?.data), /^[A-Za-z0-9+/]+={0,2}$/);
+  await engine.applyPreview(generatedPreview.previewId);
+  const generatedActiveTheme = await readJson(path.join(activeTheme, "theme.json"));
+  assert.equal(generatedActiveTheme.id, `ai-${generatedPreview.previewId}`);
+  assert.equal(
+    crypto.createHash("sha256").update(await fs.readFile(path.join(activeTheme, String(generatedActiveTheme.image)))).digest("hex"),
+    registered.sha256,
+  );
+  await engine.undoLastApply();
+  assert.equal((await readJson(path.join(activeTheme, "theme.json"))).id, `ai-${first.previewId}`);
+
   const second = await engine.createPreview(draft("Second", "#A11E65"));
   const activeBeforeFailure = await fs.readFile(path.join(activeTheme, "theme.json"));
   const stateBeforeFailure = await fs.readFile(designerState);

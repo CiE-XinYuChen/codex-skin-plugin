@@ -14,7 +14,7 @@ if [ -z "${HOME:-}" ]; then
   export HOME
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+SCRIPT_DIR="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 INJECTOR="$SCRIPT_DIR/injector.mjs"
 INSTALL_ROOT="$HOME/.codex/codex-skin-plugin"
@@ -32,7 +32,7 @@ START_ERROR_LOG="$STATE_ROOT/start-error.log"
 CODEX_APP_JOB_LABEL="io.github.cie-xinyuchen.codex-skin-plugin.app"
 INJECTOR_JOB_LABEL="io.github.cie-xinyuchen.codex-skin-plugin.injector"
 EXPECTED_CODEX_TEAM_ID="${CODEX_EXPECTED_TEAM_ID:-2DC432GLL2}"
-SKIN_VERSION="1.0.0"
+SKIN_VERSION="1.2.0"
 STATE_ROOT_VERIFIED="false"
 RUNTIME_VERIFIED="false"
 THEME_MUTATION_SCOPE_ACQUIRED="false"
@@ -68,6 +68,25 @@ ensure_state_root() {
   [ -d "$STATE_ROOT" ] && [ ! -L "$STATE_ROOT" ] \
     || fail "State root changed while it was being secured: $STATE_ROOT"
   STATE_ROOT_VERIFIED="true"
+}
+
+ensure_generated_artwork_dirs() {
+  local generated_root="$STATE_ROOT/generated-artwork"
+  local directory=""
+  ensure_state_root
+  for directory in "$generated_root" "$generated_root/inbox" "$generated_root/library"; do
+    [ ! -L "$directory" ] || fail "Generated artwork state path must not be a symbolic link: $directory"
+    if [ ! -e "$directory" ]; then
+      /bin/mkdir -m 700 "$directory" 2>/dev/null \
+        || { [ -d "$directory" ] && [ ! -L "$directory" ]; } \
+        || fail "Could not create generated artwork state directory: $directory"
+    fi
+    [ -d "$directory" ] && [ ! -L "$directory" ] \
+      || fail "Generated artwork state path must be a regular directory: $directory"
+    [ "$(/usr/bin/stat -f '%HT' "$directory" 2>/dev/null || true)" = "Directory" ] \
+      || fail "Generated artwork state directory identity could not be verified: $directory"
+    /bin/chmod -h 700 "$directory"
+  done
 }
 
 create_private_state_temp_file() {

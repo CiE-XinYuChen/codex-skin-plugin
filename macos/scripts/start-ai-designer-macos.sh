@@ -1,7 +1,7 @@
 #!/bin/bash
 
 set -euo pipefail
-. "$(cd "$(dirname "$0")" && pwd -P)/common-macos.sh"
+. "$(cd "$(/usr/bin/dirname "$0")" && pwd -P)/common-macos.sh"
 
 INSTALL_DEPS="true"
 TRANSPORT="guide"
@@ -25,11 +25,13 @@ fi
 
 if [ "${CODEX_SKIN_TEST_MODE:-0}" = "1" ]; then
   ensure_state_root
+  ensure_generated_artwork_dirs
   ensure_node_runtime
 else
   discover_codex_app
   require_macos_runtime
   ensure_state_root
+  ensure_generated_artwork_dirs
 fi
 
 AI_DIR="$PROJECT_ROOT/ai-designer"
@@ -51,7 +53,7 @@ else
     printf 'Installing locked AI Designer development dependencies with ChatGPT.app signed Node.js…\n' >&2
     (
       cd "$AI_DIR"
-      PATH="$(dirname "$NODE"):/usr/bin:/bin" "$NPM" ci --ignore-scripts --no-audit --no-fund
+      PATH="$(/usr/bin/dirname "$NODE"):/usr/bin:/bin" "$NPM" ci --ignore-scripts --no-audit --no-fund
     ) >&2
   fi
   SERVER_ARGS=(--import tsx "$SOURCE_SERVER")

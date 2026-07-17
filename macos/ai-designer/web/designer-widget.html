@@ -76,6 +76,7 @@
       --p-accent: #e25563; --p-accent-alt: #ff8a9a; --p-secondary: #6f7de8;
       --p-highlight: #9a5fb5; --p-text: #2b2224; --p-muted: #8a7a7d;
       --p-mode: var(--p-accent); --p-mode-2: var(--p-accent-alt); --radius: 22px; --glass: 18px;
+      --p-artwork-image: linear-gradient(135deg, color-mix(in srgb, var(--p-highlight) 60%, var(--p-bg)), color-mix(in srgb, var(--p-accent) 55%, var(--p-panel)));
       position: relative; isolation: isolate; min-height: 390px; overflow: hidden;
       border: 1px solid color-mix(in srgb, var(--p-mode) 25%, transparent);
       border-radius: 20px; color: var(--p-text);
@@ -84,6 +85,20 @@
         linear-gradient(145deg, var(--p-bg), color-mix(in srgb, var(--p-panel-alt) 88%, var(--p-bg)));
       box-shadow: 0 16px 45px color-mix(in srgb, var(--p-mode) 10%, transparent);
       transition: color .2s ease, background .2s ease, border-color .2s ease;
+    }
+    .preview[data-has-artwork="true"] {
+      background:
+        linear-gradient(145deg, color-mix(in srgb, var(--p-bg) 80%, transparent), color-mix(in srgb, var(--p-panel-alt) 68%, transparent)),
+        var(--p-artwork-image);
+      background-position: center, center;
+      background-size: auto, cover;
+    }
+    .preview[data-has-artwork="true"][data-mode="dark"] {
+      background:
+        linear-gradient(145deg, color-mix(in srgb, var(--p-bg) 76%, transparent), color-mix(in srgb, var(--p-panel-alt) 62%, transparent)),
+        var(--p-artwork-image);
+      background-position: center, center;
+      background-size: auto, cover;
     }
     .preview[data-surface="work"] { --p-mode: var(--p-secondary); --p-mode-2: var(--p-highlight); }
     .preview[data-surface="chat"] { --p-mode: var(--p-highlight); --p-mode-2: var(--p-secondary); }
@@ -117,7 +132,9 @@
       background:
         linear-gradient(100deg, color-mix(in srgb, var(--p-bg) 94%, transparent) 0 34%, color-mix(in srgb, var(--p-bg) 20%, transparent) 68%, transparent),
         radial-gradient(circle at 80% 42%, color-mix(in srgb, var(--p-mode) 45%, transparent), transparent 22%),
-        linear-gradient(135deg, color-mix(in srgb, var(--p-highlight) 60%, var(--p-bg)), color-mix(in srgb, var(--p-accent) 55%, var(--p-panel)));
+        var(--p-artwork-image);
+      background-position: center, center, center;
+      background-size: auto, auto, cover;
       box-shadow: 0 14px 34px color-mix(in srgb, var(--p-mode) 14%, transparent);
     }
     .hero::after { content: ""; position: absolute; right: 10%; top: 23%; width: 94px; height: 94px; border-radius: 50%; border: 1px solid color-mix(in srgb, white 48%, transparent); box-shadow: 0 0 40px color-mix(in srgb, var(--p-mode) 32%, transparent), inset 0 0 30px color-mix(in srgb, white 12%, transparent); }
@@ -142,7 +159,9 @@
       border: 1px solid color-mix(in srgb, var(--p-mode) 24%, transparent); border-radius: var(--radius);
       background:
         linear-gradient(180deg, color-mix(in srgb, var(--p-panel) 10%, transparent), color-mix(in srgb, var(--p-panel) 96%, transparent) 44%),
-        linear-gradient(135deg, color-mix(in srgb, var(--p-highlight) 58%, var(--p-bg)), color-mix(in srgb, var(--p-accent) 55%, var(--p-panel)));
+        var(--p-artwork-image);
+      background-position: center, center;
+      background-size: auto, cover;
       box-shadow: 0 24px 55px color-mix(in srgb, var(--p-text) 22%, transparent); backdrop-filter: blur(calc(var(--glass) + 3px));
     }
     .preview[data-surface="chat"] .chat-panel { display: block; }
@@ -202,7 +221,7 @@
     </div>
   </main>
   <script type="module">
-    const state = { data: null, mode: "auto", surface: "codex", busy: false };
+    const state = { data: null, mode: "auto", surface: "codex", busy: false, artwork: null };
     const root = document.documentElement;
     const container = document.getElementById("designer-content");
     const title = document.getElementById("theme-name");
@@ -247,7 +266,18 @@
         || result?.result?._meta
         || result?.toolResponseMetadata?.mcp_tool_result?._meta
         || result?.toolResponseMetadata?.call_tool_result?._meta
+        || result?.toolResponseMetadata
         || null;
+    }
+
+    function validatedArtwork(metadata, previewId) {
+      const candidate = metadata?.["codexSkin/previewArtwork"];
+      if (!candidate || candidate.previewId !== previewId || candidate.mediaType !== "image/jpeg"
+          || !/^generated-[0-9a-f]{64}$/.test(String(candidate.artworkId || ""))
+          || !/^[0-9a-f]{64}$/.test(String(candidate.sha256 || ""))
+          || typeof candidate.data !== "string" || candidate.data.length < 4 || candidate.data.length > 2800000
+          || !/^[A-Za-z0-9+/]+={0,2}$/.test(candidate.data)) return null;
+      return candidate;
     }
 
     async function callTool(name, args) {
@@ -284,7 +314,7 @@
         else handler.resolve(message.result);
         return;
       }
-      if (message.method === "ui/notifications/tool-result") hydrate(structured(message.params));
+      if (message.method === "ui/notifications/tool-result") hydrate(structured(message.params), toolMetadata(message.params));
     }, { passive: true });
 
     function resolvedMode() { return state.mode === "auto" ? hostTheme() : state.mode; }
@@ -300,6 +330,12 @@
         "--radius": `${spec.radius}px`, "--glass": `${spec.blur}px`,
       };
       for (const [name, value] of Object.entries(values)) preview.style.setProperty(name, value);
+      if (state.artwork?.previewId === state.data.preview.previewId) {
+        preview.style.setProperty("--p-artwork-image", `url("data:image/jpeg;base64,${state.artwork.data}")`);
+      } else {
+        preview.style.removeProperty("--p-artwork-image");
+      }
+      preview.dataset.hasArtwork = String(state.artwork?.previewId === state.data.preview.previewId);
       preview.dataset.surface = state.surface;
       preview.dataset.mode = resolvedMode();
       const surfaceLabel = state.surface === "work" ? "ChatGPT Work" : state.surface === "chat" ? "ChatGPT" : "Codex";
@@ -354,13 +390,26 @@
     async function withBusy(action) {
       if (state.busy) return;
       state.busy = true;
-      document.querySelectorAll(".actions button").forEach((item) => item.disabled = true);
+      syncActionButtons();
       try { await action(); }
       catch (error) { showNotice(error instanceof Error ? error.message : String(error)); }
       finally {
         state.busy = false;
-        document.querySelectorAll(".actions button").forEach((item) => item.disabled = false);
+        syncActionButtons();
       }
+    }
+
+    function generatedArtworkMissing() {
+      const preview = state.data?.preview;
+      return preview?.spec?.artwork === "generated" && state.artwork?.previewId !== preview.previewId;
+    }
+
+    function syncActionButtons() {
+      document.querySelectorAll(".actions button").forEach((item) => { item.disabled = state.busy; });
+      const undo = document.querySelector('[data-action="undo"]');
+      const apply = document.querySelector('[data-action="apply"]');
+      if (undo) undo.disabled = state.busy || !state.data?.capabilities?.undo;
+      if (apply) apply.disabled = state.busy || generatedArtworkMissing();
     }
 
     function showNotice(text) {
@@ -427,7 +476,7 @@
       summaryTitle.textContent = "设计参数";
       const summaryText = document.createElement("p");
       summaryText.className = "design-summary";
-      summaryText.textContent = `${spec.mood} · ${spec.density} · radius ${spec.radius} · blur ${spec.blur}`;
+      summaryText.textContent = `${spec.mood} · ${spec.density} · radius ${spec.radius} · blur ${spec.blur} · ${spec.artwork === "generated" ? "ImageGen artwork" : `${spec.artwork} artwork`}`;
       summary.append(summaryTitle, summaryText);
       const palette = document.createElement("section");
       palette.className = "detail-card";
@@ -440,8 +489,12 @@
 
       const notice = document.createElement("p");
       notice.className = "notice";
-      if (previewData.warnings?.length) {
-        notice.textContent = previewData.warnings.join(" ");
+      const previewNotices = [...(previewData.warnings || [])];
+      if (generatedArtworkMissing()) {
+        previewNotices.push("生成背景尚未加载到真实预览中。为了确保你确认的是最终效果，应用按钮已停用；请重新打开此预览或让 AI 重新注册背景图。");
+      }
+      if (previewNotices.length) {
+        notice.textContent = previewNotices.join(" ");
         notice.classList.add("visible");
       }
 
@@ -457,25 +510,30 @@
         if (result?.kind) hydrate(result);
         showNotice(result?.restored?.detail || "已恢复上一套主题。");
       }));
-      undo.disabled = !state.data?.capabilities?.undo;
+      undo.dataset.action = "undo";
       const apply = button("应用这套主题", "primary", () => withBusy(async () => {
         const userPresenceToken = await requestUserPresence("apply-preview", previewData.previewId);
         const result = structured(await callTool("codex_skin_apply_preview", { previewId: previewData.previewId, userPresenceToken }));
         if (result?.kind) hydrate(result);
         showNotice(result?.applied?.detail || "主题已应用，并创建了撤销点。");
       }));
+      apply.dataset.action = "apply";
       actions.append(refine, undo, apply);
       container.append(toolbar, canvas, details, notice, actions);
       renderPreviewMode();
+      syncActionButtons();
     }
 
-    function hydrate(data) {
+    function hydrate(data, metadata = null) {
       if (!data || data.kind !== "codex-skin-designer") return;
       state.data = data;
+      const nextArtwork = validatedArtwork(metadata, data.preview?.previewId);
+      if (nextArtwork) state.artwork = nextArtwork;
+      else if (state.artwork?.previewId !== data.preview?.previewId) state.artwork = null;
       if (data.preview?.spec) buildDesigner();
     }
 
-    hydrate(structured(window.openai?.toolOutput));
+    hydrate(structured(window.openai?.toolOutput), toolMetadata(window.openai) || toolMetadata(window.openai?.toolOutput));
   </script>
 </body>
 </html>

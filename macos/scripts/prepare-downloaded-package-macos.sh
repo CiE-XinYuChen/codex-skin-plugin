@@ -1,7 +1,7 @@
 #!/bin/bash
 
 set -euo pipefail
-. "$(cd "$(dirname "$0")" && pwd -P)/common-macos.sh"
+. "$(cd "$(/usr/bin/dirname "$0")" && pwd -P)/common-macos.sh"
 
 MODE="check"
 while [ "$#" -gt 0 ]; do

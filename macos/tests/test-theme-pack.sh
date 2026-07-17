@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+ROOT="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
 NODE="${NODE:-/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node}"
 PACK_TOOL="$ROOT/scripts/theme-pack.mjs"
 SHARE_TOOL="$ROOT/scripts/share-theme-macos.sh"

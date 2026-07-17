@@ -4,7 +4,7 @@
 
 set +e
 set -u
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+SCRIPT_DIR="$(cd "$(/usr/bin/dirname "$0")" && pwd -P)"
 . "$SCRIPT_DIR/common-macos.sh"
 set +e
 set -u
@@ -46,8 +46,21 @@ json_string() {
   printf '"%s"' "$value"
 }
 
-# Codex process: cheap name match only
-if /usr/bin/pgrep -x ChatGPT >/dev/null 2>&1; then
+# Use the same executable-identity check as lifecycle commands. Recent macOS
+# builds do not reliably expose the ChatGPT bundle process as an exact pgrep
+# name, which previously made a running app appear offline in diagnostics.
+for status_bundle in "${CODEX_APP_BUNDLE:-}" "/Applications/ChatGPT.app" "$HOME/Applications/ChatGPT.app"; do
+  [ -n "$status_bundle" ] || continue
+  status_info="$status_bundle/Contents/Info.plist"
+  [ -f "$status_info" ] || continue
+  [ "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$status_info" 2>/dev/null)" = "com.openai.codex" ] \
+    || continue
+  status_executable="$(/usr/bin/plutil -extract CFBundleExecutable raw -o - "$status_info" 2>/dev/null)"
+  [ -n "$status_executable" ] || continue
+  CODEX_EXE="$status_bundle/Contents/MacOS/$status_executable"
+  break
+done
+if [ -n "${CODEX_EXE:-}" ] && codex_is_running; then
   CODEX_RUNNING="true"
 fi
 

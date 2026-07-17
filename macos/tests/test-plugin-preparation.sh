@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+ROOT="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
 SOURCE_PREPARE="$ROOT/plugin/plugins/codex-skin-plugin/scripts/prepare-plugin-macos.sh"
 SOURCE_START="$ROOT/plugin/plugins/codex-skin-plugin/scripts/start-mcp-macos.sh"
 WRITER="$ROOT/scripts/write-release-manifest.sh"

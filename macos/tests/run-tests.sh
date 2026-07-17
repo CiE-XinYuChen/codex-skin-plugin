@@ -1,7 +1,7 @@
 #!/bin/bash
 
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+ROOT="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
 NODE="${NODE:-/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node}"
 [ -x "$NODE" ] || { printf 'ChatGPT.app bundled Node.js was not found: %s\n' "$NODE" >&2; exit 1; }
 export CODEX_SKIN_TEST_MODE=1
@@ -87,7 +87,7 @@ trap '/bin/rm -rf "$TMP"' EXIT
 PAYLOAD_JSON="$("$NODE" "$ROOT/scripts/injector.mjs" --check-payload --theme-dir "$TMP/theme")"
 "$NODE" -e '
   const value = JSON.parse(process.argv[1]);
-  if (!value.pass || value.version !== "1.0.0" || value.testedAppBaseline !== "26.707.91948" ||
+  if (!value.pass || value.version !== "1.2.0" || value.testedAppBaseline !== "26.707.91948" ||
       value.themeName !== "测试主题" || value.imageBytes < 1 ||
       JSON.stringify(value.supportedSurfaces) !== JSON.stringify(["chat", "work", "codex"])) process.exit(1);
 ' "$PAYLOAD_JSON"
@@ -151,7 +151,7 @@ if "$ROOT/scripts/verify-release-manifest.sh" "$MANIFEST_CASE" >/dev/null 2>&1; 
   exit 1
 fi
 
-/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.0.0" ]' _ "$ROOT"
+/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.2.0" ]' _ "$ROOT"
 
 # A reader/startup must wait while another process has temporarily displaced
 # the active theme during an atomic swap. It must not recreate the bundled
@@ -548,9 +548,40 @@ if [ "$TEST_MODE" = "repo" ]; then
   fi
   /usr/bin/grep -q 'xattr -dr com.apple.quarantine' "$PLUGIN_ROOT/scripts/prepare-plugin-macos.sh"
   "$ROOT/tests/test-plugin-preparation.sh"
+
+  [ -f "$ROOT/installer/CodexSkinPluginInstaller.m" ]
+  [ -x "$ROOT/installer/install-plugin-macos.sh" ]
+  [ -x "$ROOT/scripts/build-installer-app.sh" ]
+  [ -x "$ROOT/scripts/sign-notarize-installer-remote.sh" ]
+  /bin/bash -n "$ROOT/installer/install-plugin-macos.sh"
+  /bin/bash -n "$ROOT/scripts/build-installer-app.sh"
+  /bin/bash -n "$ROOT/scripts/sign-notarize-installer-remote.sh"
+  [ "$(/usr/bin/grep -c -- '--extract-certificates=' "$ROOT/scripts/sign-notarize-installer-remote.sh")" = "2" ]
+  /usr/bin/grep -q 'codex://plugins/install/' "$ROOT/installer/install-plugin-macos.sh"
+  /usr/bin/grep -q 'plugin marketplace add' "$ROOT/installer/install-plugin-macos.sh"
+  /usr/bin/grep -q 'plugin list --json' "$ROOT/installer/install-plugin-macos.sh"
+  /usr/bin/grep -q 'install-codex-skin-plugin-macos.sh' "$ROOT/installer/install-plugin-macos.sh"
+  /usr/bin/grep -q 'ENGINE_ROOT=' "$ROOT/installer/install-plugin-macos.sh"
+  /usr/bin/grep -q 'RunThemeEngine' "$ROOT/installer/CodexSkinPluginInstaller.m"
+  /usr/bin/grep -q 'start-codex-skin-plugin-macos.sh' "$ROOT/installer/CodexSkinPluginInstaller.m"
+  if /usr/bin/grep -q 'RestartChatGPTIfRunning' "$ROOT/installer/CodexSkinPluginInstaller.m"; then
+    printf 'Native installer still restarts ChatGPT without starting the verified theme engine.\n' >&2
+    exit 1
+  fi
+  if /usr/bin/grep -q 'pgrep -x ChatGPT' "$ROOT/scripts/status-codex-skin-plugin-macos.sh"; then
+    printf 'Status still relies on an unreliable exact ChatGPT process name.\n' >&2
+    exit 1
+  fi
+  /usr/bin/grep -q 'never stop or restart ChatGPT directly from the current ChatGPT / Codex task' \
+    "$PLUGIN_ROOT/skills/codex-skin-plugin/SKILL.md"
+  SDK="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
+  CLANG="$(/usr/bin/xcrun --find clang)"
+  "$CLANG" -fobjc-arc -fsyntax-only -mmacosx-version-min=13.0 \
+    -isysroot "$SDK" "$ROOT/installer/CodexSkinPluginInstaller.m" \
+    -framework AppKit -framework Foundation
 fi
 /usr/bin/grep -q 'xattr -dr com.apple.quarantine' "$ROOT/scripts/prepare-downloaded-package-macos.sh"
-SECURITY_SCAN_PATHS=("$ROOT/scripts")
+SECURITY_SCAN_PATHS=("$ROOT/scripts" "$ROOT/installer")
 [ -z "${PLUGIN_ROOT:-}" ] || SECURITY_SCAN_PATHS+=("$PLUGIN_ROOT/scripts")
 if /usr/bin/grep -R -n -E 'spctl[[:space:]].*master-disable|csrutil[[:space:]]+disable' \
   "${SECURITY_SCAN_PATHS[@]}" >/dev/null; then

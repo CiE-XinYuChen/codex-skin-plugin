@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(/usr/bin/dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PREPARER="$PLUGIN_ROOT/scripts/prepare-plugin-macos.sh"
 LAUNCHER="$PLUGIN_ROOT/engine/scripts/start-ai-designer-macos.sh"

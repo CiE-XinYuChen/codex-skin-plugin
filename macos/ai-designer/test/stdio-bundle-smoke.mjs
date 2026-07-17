@@ -140,6 +140,7 @@ try {
     "codex_skin_get_state",
     "codex_skin_import_theme_pack",
     "codex_skin_inspect_theme_pack",
+    "codex_skin_register_generated_artwork",
     "codex_skin_request_user_presence",
     "codex_skin_show_designer",
     "codex_skin_undo_last_apply",
@@ -155,6 +156,15 @@ try {
   if (presenceTool?.annotations?.readOnlyHint !== true
       || presenceTool?._meta?.ui?.visibility?.join(",") !== "app") {
     throw new Error("Bundled MCP lost its app-only user-presence boundary.");
+  }
+  const generatedArtworkTool = tools.tools.find((tool) => tool.name === "codex_skin_register_generated_artwork");
+  if (generatedArtworkTool?.annotations?.readOnlyHint !== false
+      || generatedArtworkTool?.annotations?.destructiveHint !== false
+      || generatedArtworkTool?.annotations?.openWorldHint !== false
+      || generatedArtworkTool?.inputSchema?.properties?.path
+      || !generatedArtworkTool?.inputSchema?.properties?.fileName
+      || !generatedArtworkTool?.inputSchema?.properties?.expectedSha256) {
+    throw new Error("Bundled MCP lost the controlled generated-artwork boundary.");
   }
   for (const name of [
     "codex_skin_apply_preview",
@@ -176,13 +186,18 @@ try {
   }
   const widget = await request("resources/read", { uri: widgetUri });
   const widgetText = widget.contents.map((content) => content.text || "").join("\n");
-  if (!widgetText.includes('data-host-theme="dark"') || !widgetText.includes("codex-skin-designer")) {
+  if (!widgetText.includes('data-host-theme="dark"') || !widgetText.includes("codex-skin-designer")
+      || !widgetText.includes("codexSkin/previewArtwork") || !widgetText.includes("ImageGen artwork")
+      || !widgetText.includes("应用按钮已停用") || !widgetText.includes("data-has-artwork")) {
     throw new Error("Bundled MCP designer resource is incomplete.");
   }
 
   const state = await request("tools/call", { name: "codex_skin_get_state", arguments: {} });
   if (state.isError || state.structuredContent?.kind !== "codex-skin-designer") {
     throw new Error(`Bundled MCP state call failed: ${JSON.stringify(state)}`);
+  }
+  if (state.structuredContent?.capabilities?.artworkChoices?.join(",") !== "keep,bundled,generated") {
+    throw new Error("Bundled MCP state omitted generated artwork capability.");
   }
   const serialized = JSON.stringify(state);
   for (const forbiddenPath of [home, stateRoot, engineRoot]) {

@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+ROOT="$(cd "$(/usr/bin/dirname "$0")/.." && pwd -P)"
 TMP="$(/usr/bin/mktemp -d /tmp/codex-skin-hot-reapply-tests.XXXXXX)"
 
 cleanup() {

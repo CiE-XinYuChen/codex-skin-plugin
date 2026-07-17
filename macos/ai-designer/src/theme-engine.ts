@@ -23,6 +23,9 @@ const SHARE_ROOT = path.join(STATE_ROOT, "share");
 const SHARE_EXPORTS_DIR = path.join(SHARE_ROOT, "exports");
 const SHARE_IMPORTS_DIR = path.join(SHARE_ROOT, "imports");
 const THEMES_ROOT = path.join(STATE_ROOT, "themes");
+const GENERATED_ARTWORK_ROOT = path.join(STATE_ROOT, "generated-artwork");
+const GENERATED_ARTWORK_INBOX = path.join(GENERATED_ARTWORK_ROOT, "inbox");
+const GENERATED_ARTWORK_LIBRARY = path.join(GENERATED_ARTWORK_ROOT, "library");
 const DESIGNER_STATE_PATH = path.join(DESIGNER_STATE_ROOT, "state.json");
 const RUNTIME_STATE_PATH = path.join(STATE_ROOT, "state.json");
 const THEME_MUTATION_LOCK = path.join(STATE_ROOT, ".theme-mutation.lock");
@@ -33,6 +36,8 @@ const THEME_PACK_PATH = path.join(ENGINE_ROOT, "scripts", "theme-pack.mjs");
 const MAX_THEME_FILE_BYTES = 256 * 1024;
 const MAX_MANIFEST_FILE_BYTES = 128 * 1024;
 const MAX_ARTWORK_FILE_BYTES = 16 * 1024 * 1024;
+const MAX_ARTWORK_PIXELS = 40_000_000;
+const MAX_ARTWORK_PREVIEW_BYTES = 2 * 1024 * 1024;
 const SHARED_TEXT_FIELDS = [
   "name",
   "brandSubtitle",
@@ -69,10 +74,11 @@ export const themeDraftSchema = z.object({
   density: z.enum(["compact", "balanced", "airy"]),
   radius: z.number().int().min(14).max(32),
   blur: z.number().int().min(0).max(30),
-  artwork: z.enum(["keep", "bundled"]).default("keep"),
+  artwork: z.enum(["keep", "bundled", "generated"]).default("keep"),
+  generatedArtworkId: z.string().regex(/^generated-[0-9a-f]{64}$/).optional(),
   light: paletteSchema,
   dark: paletteSchema,
-});
+}).strict();
 
 const importedShareableThemeSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -176,6 +182,15 @@ function validateContrast(spec: ThemeDraft): string[] {
   return warnings;
 }
 
+function validateArtworkChoice(spec: ThemeDraft): void {
+  if (spec.artwork === "generated" && !spec.generatedArtworkId) {
+    throw new Error("A registered generatedArtworkId is required when artwork is generated.");
+  }
+  if (spec.artwork !== "generated" && spec.generatedArtworkId) {
+    throw new Error("generatedArtworkId is allowed only when artwork is generated.");
+  }
+}
+
 async function ensureDirectories(): Promise<void> {
   for (const directory of [
     STATE_ROOT,
@@ -186,6 +201,9 @@ async function ensureDirectories(): Promise<void> {
     SHARE_EXPORTS_DIR,
     SHARE_IMPORTS_DIR,
     THEMES_ROOT,
+    GENERATED_ARTWORK_ROOT,
+    GENERATED_ARTWORK_INBOX,
+    GENERATED_ARTWORK_LIBRARY,
   ]) {
     await fs.mkdir(directory, { recursive: true, mode: 0o700 });
     const status = await fs.lstat(directory);
@@ -222,6 +240,25 @@ async function atomicWrite(target: string, value: unknown): Promise<void> {
     // failure even though readers already observe the new state.
     await fs.chmod(temporary, 0o600);
     await fs.rename(temporary, target);
+  } finally {
+    await fs.rm(temporary, { force: true }).catch(() => {});
+  }
+}
+
+async function writeImmutableFile(target: string, value: Buffer, label: string): Promise<boolean> {
+  const temporary = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporary, value, { flag: "wx", mode: 0o600 });
+    await fs.chmod(temporary, 0o600);
+    try {
+      await fs.link(temporary, target);
+      return false;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const existing = await readRegularFile(target, MAX_ARTWORK_FILE_BYTES, label);
+      if (!existing.equals(value)) throw new Error(`${label} does not match its content identifier.`);
+      return true;
+    }
   } finally {
     await fs.rm(temporary, { force: true }).catch(() => {});
   }
@@ -469,6 +506,7 @@ function buildTheme(previewId: string, spec: ThemeDraft): Record<string, unknown
 
 export async function createPreview(input: unknown): Promise<StoredPreview> {
   const spec = themeDraftSchema.parse(input);
+  validateArtworkChoice(spec);
   const warnings = validateContrast(spec);
   const previewId = crypto.createHash("sha256").update(canonical(spec)).digest("hex").slice(0, 16);
   return await withThemeMutation(async () => {
@@ -510,6 +548,7 @@ export async function getPreview(previewId?: string | null): Promise<StoredPrevi
       "Theme preview",
     );
     const spec = themeDraftSchema.parse(stored.spec);
+    validateArtworkChoice(spec);
     const derivedId = crypto.createHash("sha256").update(canonical(spec)).digest("hex").slice(0, 16);
     if (stored.previewId !== resolved || derivedId !== resolved) throw new Error("Theme preview does not match its content hash.");
     if (!Number.isInteger(stored.stateVersion) || typeof stored.createdAt !== "string" || !Number.isFinite(Date.parse(stored.createdAt))) {
@@ -548,6 +587,205 @@ function verifyArtworkMagic(artwork: Buffer, extension: string): void {
       || (extension === ".webp" && !webp)) {
     throw new Error("Theme artwork contents do not match its filename extension.");
   }
+}
+
+function controlledGeneratedArtworkPath(fileName: string): string {
+  if (
+    typeof fileName !== "string"
+    || fileName !== fileName.trim()
+    || Buffer.byteLength(fileName, "utf8") > 220
+    || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp)$/i.test(fileName)
+    || fileName !== path.basename(fileName)
+    || fileName.includes("\\")
+  ) {
+    throw new Error("Generated artwork fileName must be a safe image basename in the controlled inbox.");
+  }
+  return path.join(GENERATED_ARTWORK_INBOX, fileName);
+}
+
+async function inspectDecodedJpeg(target: string): Promise<{ width: number; height: number }> {
+  const { stdout } = await execFileAsync("/usr/bin/sips", [
+    "-g", "pixelWidth", "-g", "pixelHeight", "-g", "format", target,
+  ], { timeout: 30_000, maxBuffer: 512 * 1024 });
+  const width = Number(stdout.match(/pixelWidth:\s*(\d+)/)?.[1]);
+  const height = Number(stdout.match(/pixelHeight:\s*(\d+)/)?.[1]);
+  const format = stdout.match(/format:\s*([^\s]+)/)?.[1]?.toLowerCase();
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
+      || width * height > MAX_ARTWORK_PIXELS) {
+    throw new Error("Generated artwork dimensions are invalid or exceed 40 megapixels.");
+  }
+  if (format !== "jpeg") throw new Error("Generated artwork could not be decoded as JPEG.");
+  return { width, height };
+}
+
+async function inspectSourceArtworkDimensions(target: string): Promise<void> {
+  const { stdout } = await execFileAsync("/usr/bin/sips", [
+    "-g", "pixelWidth", "-g", "pixelHeight", target,
+  ], { timeout: 30_000, maxBuffer: 512 * 1024 });
+  const width = Number(stdout.match(/pixelWidth:\s*(\d+)/)?.[1]);
+  const height = Number(stdout.match(/pixelHeight:\s*(\d+)/)?.[1]);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
+      || width * height > MAX_ARTWORK_PIXELS) {
+    throw new Error("Generated artwork source dimensions are invalid or exceed 40 megapixels.");
+  }
+}
+
+async function normalizeGeneratedArtwork(
+  source: Buffer,
+  extension: string,
+): Promise<{ artwork: Buffer; preview: Buffer; width: number; height: number }> {
+  const temporary = await fs.mkdtemp(path.join(DESIGNER_STATE_ROOT, ".generated-artwork-"));
+  await fs.chmod(temporary, 0o700).catch(() => {});
+  try {
+    const sourceCopy = path.join(temporary, `source${extension}`);
+    const pixels = path.join(temporary, "pixels.bmp");
+    const artworkPath = path.join(temporary, "artwork.jpg");
+    const previewPath = path.join(temporary, "preview.jpg");
+    await fs.writeFile(sourceCopy, source, { mode: 0o600, flag: "wx" });
+    await inspectSourceArtworkDimensions(sourceCopy);
+    await execFileAsync("/usr/bin/sips", [
+      "-s", "format", "bmp", "-Z", "3200", sourceCopy, "--out", pixels,
+    ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
+    await execFileAsync("/usr/bin/sips", [
+      "-s", "format", "jpeg", "-s", "formatOptions", "88", pixels, "--out", artworkPath,
+    ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
+    await execFileAsync("/usr/bin/sips", [
+      "-s", "format", "jpeg", "-s", "formatOptions", "76", "-Z", "1200", artworkPath, "--out", previewPath,
+    ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
+    await execFileAsync("/usr/bin/xattr", ["-c", artworkPath], { timeout: 5_000, maxBuffer: 64 * 1024 }).catch(() => {});
+    await execFileAsync("/usr/bin/xattr", ["-c", previewPath], { timeout: 5_000, maxBuffer: 64 * 1024 }).catch(() => {});
+    const { width, height } = await inspectDecodedJpeg(artworkPath);
+    await inspectDecodedJpeg(previewPath);
+    const artwork = await readRegularFile(artworkPath, MAX_ARTWORK_FILE_BYTES, "Normalized generated artwork");
+    const preview = await readRegularFile(previewPath, MAX_ARTWORK_PREVIEW_BYTES, "Generated artwork preview");
+    verifyArtworkMagic(artwork, ".jpg");
+    verifyArtworkMagic(preview, ".jpg");
+    return { artwork, preview, width, height };
+  } finally {
+    await fs.rm(temporary, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+type RegisteredGeneratedArtwork = {
+  artworkId: string;
+  sha256: string;
+  width: number;
+  height: number;
+  artwork: Buffer;
+  preview: Buffer;
+};
+
+async function resolveRegisteredGeneratedArtwork(artworkId: string): Promise<RegisteredGeneratedArtwork> {
+  if (!/^generated-[0-9a-f]{64}$/.test(artworkId)) throw new Error("Generated artwork identifier is invalid.");
+  const sha256 = artworkId.slice("generated-".length);
+  const manifest = parseObject(
+    await readRegularFile(path.join(GENERATED_ARTWORK_LIBRARY, `${artworkId}.json`), MAX_MANIFEST_FILE_BYTES, "Generated artwork manifest"),
+    "Generated artwork manifest",
+  );
+  assertExactKeys(manifest, ["format", "version", "artworkId", "sha256", "previewSha256", "width", "height"], "Generated artwork manifest");
+  if (manifest.format !== "codex-skin-generated-artwork" || manifest.version !== 1
+      || manifest.artworkId !== artworkId || manifest.sha256 !== sha256
+      || typeof manifest.previewSha256 !== "string" || !/^[0-9a-f]{64}$/.test(manifest.previewSha256)
+      || !Number.isInteger(manifest.width) || !Number.isInteger(manifest.height)
+      || Number(manifest.width) < 1 || Number(manifest.height) < 1
+      || Number(manifest.width) * Number(manifest.height) > MAX_ARTWORK_PIXELS) {
+    throw new Error("Generated artwork manifest failed validation.");
+  }
+  const artwork = await readRegularFile(
+    path.join(GENERATED_ARTWORK_LIBRARY, `${artworkId}.jpg`),
+    MAX_ARTWORK_FILE_BYTES,
+    "Registered generated artwork",
+  );
+  const preview = await readRegularFile(
+    path.join(GENERATED_ARTWORK_LIBRARY, `${artworkId}.preview.jpg`),
+    MAX_ARTWORK_PREVIEW_BYTES,
+    "Registered generated artwork preview",
+  );
+  verifyArtworkMagic(artwork, ".jpg");
+  verifyArtworkMagic(preview, ".jpg");
+  if (crypto.createHash("sha256").update(artwork).digest("hex") !== sha256
+      || crypto.createHash("sha256").update(preview).digest("hex") !== manifest.previewSha256) {
+    throw new Error("Registered generated artwork failed checksum verification.");
+  }
+  return {
+    artworkId,
+    sha256,
+    width: Number(manifest.width),
+    height: Number(manifest.height),
+    artwork,
+    preview,
+  };
+}
+
+export async function registerGeneratedArtwork(
+  fileName: string,
+  expectedSha256: string,
+): Promise<Record<string, unknown>> {
+  return await withThemeMutation(async () => {
+    if (!/^[0-9a-f]{64}$/.test(expectedSha256)) throw new Error("Expected generated artwork SHA-256 is invalid.");
+    const sourcePath = controlledGeneratedArtworkPath(fileName);
+    if (path.dirname(await fs.realpath(sourcePath)) !== await fs.realpath(GENERATED_ARTWORK_INBOX)) {
+      throw new Error("Generated artwork escaped the controlled inbox.");
+    }
+    const source = await readRegularFile(sourcePath, MAX_ARTWORK_FILE_BYTES, "Generated artwork inbox file");
+    const extension = path.extname(fileName).toLowerCase();
+    verifyArtworkMagic(source, extension);
+    const sourceSha256 = crypto.createHash("sha256").update(source).digest("hex");
+    if (sourceSha256 !== expectedSha256) throw new Error("Generated artwork changed after its SHA-256 was calculated.");
+
+    const normalized = await normalizeGeneratedArtwork(source, extension);
+    const sha256 = crypto.createHash("sha256").update(normalized.artwork).digest("hex");
+    const artworkId = `generated-${sha256}`;
+    const previewSha256 = crypto.createHash("sha256").update(normalized.preview).digest("hex");
+    const manifest = Buffer.from(`${JSON.stringify({
+      format: "codex-skin-generated-artwork",
+      version: 1,
+      artworkId,
+      sha256,
+      previewSha256,
+      width: normalized.width,
+      height: normalized.height,
+    }, null, 2)}\n`, "utf8");
+    const artworkExisted = await writeImmutableFile(
+      path.join(GENERATED_ARTWORK_LIBRARY, `${artworkId}.jpg`),
+      normalized.artwork,
+      "Registered generated artwork",
+    );
+    const previewExisted = await writeImmutableFile(
+      path.join(GENERATED_ARTWORK_LIBRARY, `${artworkId}.preview.jpg`),
+      normalized.preview,
+      "Registered generated artwork preview",
+    );
+    const manifestExisted = await writeImmutableFile(
+      path.join(GENERATED_ARTWORK_LIBRARY, `${artworkId}.json`),
+      manifest,
+      "Generated artwork manifest",
+    );
+    await resolveRegisteredGeneratedArtwork(artworkId);
+    return {
+      ok: true,
+      action: "register-generated-artwork",
+      artworkId,
+      sha256,
+      width: normalized.width,
+      height: normalized.height,
+      mediaType: "image/jpeg",
+      alreadyRegistered: artworkExisted && previewExisted && manifestExisted,
+    };
+  });
+}
+
+export async function getPreviewArtworkMetadata(previewId?: string | null): Promise<Record<string, unknown> | null> {
+  const preview = await getPreview(previewId);
+  if (!preview || preview.spec.artwork !== "generated" || !preview.spec.generatedArtworkId) return null;
+  const registered = await resolveRegisteredGeneratedArtwork(preview.spec.generatedArtworkId);
+  return {
+    previewId: preview.previewId,
+    artworkId: registered.artworkId,
+    mediaType: "image/jpeg",
+    sha256: registered.sha256,
+    data: registered.preview.toString("base64"),
+  };
 }
 
 async function resolveThemeDirectory(directory: string, label: string): Promise<ResolvedTheme> {
@@ -660,7 +898,7 @@ export async function getDesignerState(previewId?: string | null): Promise<Recor
       lightAndDark: true,
       hotApply: true,
       undo: state.backups.length > 0,
-      artworkChoices: ["keep", "bundled"],
+      artworkChoices: ["keep", "bundled", "generated"],
       themeSharing: {
         importDoesNotApply: true,
         applyRequiresFingerprint: true,
@@ -1089,9 +1327,14 @@ export async function applyPreview(previewId: string): Promise<Record<string, un
     const preview = await getPreview(previewId);
     if (!preview || preview.previewId !== previewId) throw new Error("Preview not found. Create a new preview before applying.");
     const current = await resolveCurrentTheme();
-    const artworkTheme = preview.spec.artwork === "bundled"
+    const artworkTheme: { artworkName: string; artwork: Buffer } = preview.spec.artwork === "bundled"
       ? await resolveThemeDirectory(BUNDLED_ASSETS_DIR, "Bundled theme")
-      : current;
+      : preview.spec.artwork === "generated" && preview.spec.generatedArtworkId
+        ? {
+          artworkName: "artwork.jpg",
+          artwork: (await resolveRegisteredGeneratedArtwork(preview.spec.generatedArtworkId)).artwork,
+        }
+        : current;
     const extension = path.extname(artworkTheme.artworkName).toLowerCase();
     const outputArtwork = `background-ai-${previewId}${extension}`;
     const expectedTheme = { ...preview.theme, image: outputArtwork };

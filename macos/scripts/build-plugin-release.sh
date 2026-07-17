@@ -57,15 +57,18 @@ run_optional_official_validator() {
 /usr/bin/printf '%s\n' \
   "Codex Skin Plugin $VERSION" \
   '' \
+  '推荐：使用发布页提供的 Developer ID 签名、公证并 Staple 的 DMG，双击 Codex Skin Plugin Installer.app 自动完成以下步骤。' \
+  '' \
   '安装：先从可信发布页核对 ZIP 的 SHA-256，解压后把完整 marketplace 移到稳定目录，再运行：' \
   '  DOWNLOADED_MARKETPLACE="<解压后的 Codex Skin Plugin 目录>"' \
-  "  PLUGIN_MARKETPLACE=\"\$HOME/.codex/marketplaces/codex-skin-plugin-$VERSION\"" \
+  '  PLUGIN_MARKETPLACE="$HOME/.codex/marketplaces/codex-skin-plugin"' \
   '  /bin/mkdir -p "$HOME/.codex/marketplaces"' \
   '  [ ! -e "$PLUGIN_MARKETPLACE" ] || { echo "目标目录已存在：$PLUGIN_MARKETPLACE" >&2; exit 1; }' \
   '  /bin/mv "$DOWNLOADED_MARKETPLACE" "$PLUGIN_MARKETPLACE"' \
   '  /bin/bash "$PLUGIN_MARKETPLACE/plugins/codex-skin-plugin/scripts/prepare-plugin-macos.sh" --prompt' \
   '  codex plugin marketplace add "$PLUGIN_MARKETPLACE"' \
   '  codex plugin add codex-skin-plugin@codex-skin-plugin-local' \
+  '  open "codex://plugins/install/codex-skin-plugin?marketplace=codex-skin-plugin-local"' \
   '' \
   '该目录是 Codex 持续读取的本地 marketplace，安装后不要删除或移动。然后重新启动 ChatGPT.app，或新建一个 Codex 任务。' \
   '' \

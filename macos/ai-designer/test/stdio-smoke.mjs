@@ -27,6 +27,7 @@ const expected = [
   "codex_skin_get_state",
   "codex_skin_import_theme_pack",
   "codex_skin_inspect_theme_pack",
+  "codex_skin_register_generated_artwork",
   "codex_skin_request_user_presence",
   "codex_skin_show_designer",
   "codex_skin_undo_last_apply",
@@ -71,6 +72,7 @@ try {
     codex_skin_inspect_theme_pack: [true, false],
     codex_skin_import_theme_pack: [false, false],
     codex_skin_apply_imported_theme: [false, true],
+    codex_skin_register_generated_artwork: [false, false],
     codex_skin_request_user_presence: [true, false],
     codex_skin_undo_last_apply: [false, true],
   };
@@ -82,6 +84,14 @@ try {
   }
   if (byName.get("codex_skin_request_user_presence")?._meta?.ui?.visibility?.join(",") !== "app") {
     throw new Error("User-presence token issuer must be hidden from the model and exposed only to the app UI.");
+  }
+  const generatedArtworkSchema = byName.get("codex_skin_register_generated_artwork")?.inputSchema;
+  if (generatedArtworkSchema?.additionalProperties !== false
+      || !generatedArtworkSchema?.properties?.fileName
+      || !generatedArtworkSchema?.properties?.expectedSha256
+      || generatedArtworkSchema?.properties?.path
+      || generatedArtworkSchema?.properties?.sourcePath) {
+    throw new Error("Generated artwork registration must accept only a controlled basename and SHA-256, never a path.");
   }
   for (const name of [
     "codex_skin_apply_preview",
@@ -100,6 +110,9 @@ try {
   if (state.isError || state.structuredContent?.kind !== "codex-skin-designer") {
     throw new Error(`State tool failed: ${JSON.stringify(state)}`);
   }
+  if (state.structuredContent?.capabilities?.artworkChoices?.join(",") !== "keep,bundled,generated") {
+    throw new Error("State did not advertise the controlled generated-artwork capability.");
+  }
   const stateResultText = JSON.stringify(state);
   for (const forbiddenPath of [isolatedState, process.env.HOME, path.resolve(aiRoot, "..")].filter(Boolean)) {
     if (stateResultText.includes(forbiddenPath)) {
@@ -109,6 +122,60 @@ try {
 
   if (isolatedState) {
     const engineRoot = path.resolve(aiRoot, "..");
+    const generatedInbox = path.join(isolatedState, "generated-artwork", "inbox");
+    const generatedFileName = "imagegen-stdio-selected.png";
+    const generatedFile = path.join(generatedInbox, generatedFileName);
+    await fs.mkdir(generatedInbox, { recursive: true, mode: 0o700 });
+    await fs.copyFile(path.join(engineRoot, "assets", "portal-hero.png"), generatedFile);
+    const generatedSourceSha256 = (await execFileAsync("/usr/bin/shasum", ["-a", "256", generatedFile])).stdout.trim().split(/\s+/)[0];
+    const registeredArtwork = await client.callTool({
+      name: "codex_skin_register_generated_artwork",
+      arguments: { fileName: generatedFileName, expectedSha256: generatedSourceSha256 },
+    });
+    if (registeredArtwork.isError
+        || !/^generated-[0-9a-f]{64}$/.test(String(registeredArtwork.structuredContent?.artworkId))
+        || JSON.stringify(registeredArtwork).includes(isolatedState)) {
+      throw new Error(`Generated artwork registration failed or exposed a local path: ${JSON.stringify(registeredArtwork)}`);
+    }
+    const generatedDraft = {
+      name: "ImageGen MCP Preview",
+      mood: "calm",
+      tagline: "Original generated calm",
+      workTagline: "A focused generated workspace",
+      quote: "CREATE WITH CARE",
+      density: "balanced",
+      radius: 22,
+      blur: 18,
+      artwork: "generated",
+      generatedArtworkId: registeredArtwork.structuredContent.artworkId,
+      light: {
+        background: "#F6F3F4", panel: "#FFFFFF", panelAlt: "#FFF7F8", accent: "#B52342",
+        accentAlt: "#C83250", secondary: "#4257B2", highlight: "#7D3C98", text: "#2B2224", muted: "#6A5B5F",
+      },
+      dark: {
+        background: "#0E1018", panel: "#151824", panelAlt: "#1D2130", accent: "#FF7B8B",
+        accentAlt: "#FFADB7", secondary: "#8D98FF", highlight: "#C985D8", text: "#F9F3F5", muted: "#B9AEB3",
+      },
+    };
+    const generatedPreview = await client.callTool({ name: "codex_skin_create_preview", arguments: generatedDraft });
+    const generatedPreviewId = generatedPreview.structuredContent?.previewId;
+    if (generatedPreview.isError || !/^[0-9a-f]{16}$/.test(String(generatedPreviewId))) {
+      throw new Error(`Generated-artwork preview failed: ${JSON.stringify(generatedPreview)}`);
+    }
+    const shownGeneratedPreview = await client.callTool({
+      name: "codex_skin_show_designer",
+      arguments: { previewId: generatedPreviewId },
+    });
+    const previewArtworkMetadata = shownGeneratedPreview._meta?.["codexSkin/previewArtwork"];
+    if (shownGeneratedPreview.isError
+        || previewArtworkMetadata?.previewId !== generatedPreviewId
+        || previewArtworkMetadata?.artworkId !== registeredArtwork.structuredContent.artworkId
+        || previewArtworkMetadata?.mediaType !== "image/jpeg"
+        || !/^[A-Za-z0-9+/]+={0,2}$/.test(String(previewArtworkMetadata?.data || ""))
+        || JSON.stringify(shownGeneratedPreview.structuredContent).includes(previewArtworkMetadata?.data || "__missing__")) {
+      throw new Error("Generated artwork was not delivered only through app metadata for the exact preview.");
+    }
+
     const sourceThemeRoot = path.join(isolatedState, "untrusted-package-source");
     const importsRoot = path.join(isolatedState, "share", "imports");
     const packageFileName = "received-untrusted-theme.codexskin";
@@ -247,11 +314,13 @@ try {
   }
   const widget = await client.readResource({ uri: widgetUri });
   const widgetText = widget.contents.map((content) => ("text" in content ? content.text : "")).join("\n");
-  if (!widgetText.includes('data-host-theme="dark"') || !widgetText.includes("codex-skin-designer")) {
+  if (!widgetText.includes('data-host-theme="dark"') || !widgetText.includes("codex-skin-designer")
+      || !widgetText.includes("codexSkin/previewArtwork") || !widgetText.includes("ImageGen artwork")
+      || !widgetText.includes("应用按钮已停用") || !widgetText.includes("data-has-artwork")) {
     throw new Error("Designer resource content is incomplete.");
   }
 
-  process.stdout.write(`PASS: stdio MCP exposed ${actual.length} tools with safety annotations, prompt-injection-safe package results, host-owned write approval metadata, one-use widget confirmation, and the designer resource.\n`);
+  process.stdout.write(`PASS: stdio MCP exposed ${actual.length} tools with controlled ImageGen artwork, safety annotations, prompt-injection-safe package results, host-owned write approval metadata, one-use widget confirmation, and the designer resource.\n`);
 } catch (error) {
   if (stderr) process.stderr.write(stderr);
   throw error;

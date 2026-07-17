@@ -1,6 +1,6 @@
 ---
 name: codex-skin-plugin
-description: Co-design, preview, share, install, verify, repair, update, or restore Codex Skin Plugin themes for the macOS ChatGPT desktop app across Chat, Work, and Codex. Use when a user asks Codex to choose a visual style, apply light/dark palettes, safely export or import a theme pack, deploy the plugin, diagnose a failed injection, roll back a theme, or safely handle macOS quarantine/Gatekeeper warnings for this package.
+description: Co-design, generate artwork for, preview, share, install, verify, repair, update, or restore Codex Skin Plugin themes for the macOS ChatGPT desktop app across Chat, Work, and Codex. Use when a user asks Codex to choose a visual style, create a theme with ImageGen, apply light/dark palettes, safely export or import a theme pack, deploy the plugin, diagnose a failed injection, roll back a theme, or safely handle macOS quarantine/Gatekeeper warnings for this package.
 ---
 
 # Codex Skin Plugin
@@ -17,11 +17,21 @@ Resolve the plugin root as two directories above this `SKILL.md`. Use the bundle
 ## AI co-design
 
 1. Read the current Codex Skin Plugin state before proposing changes.
-2. Create distinct light and dark palettes from the conversation and preview both across Chat, Work, and Codex.
-3. Preview creation may save temporary local state but must not change the active theme. Never apply a preview merely because it was generated or displayed.
-4. Ask for explicit confirmation immediately before applying or undoing a theme. A model-supplied word such as `apply` or `undo` is not proof of consent: model-initiated writes rely on the host's write-tool approval, while clicks in the trusted designer use a short-lived, target-bound, one-use token.
-5. Keep proposals within the designer's constrained theme fields and local asset choices. Do not generate arbitrary CSS, JavaScript, shell commands, or filesystem paths for execution.
-6. Prefer hot reapply when the verified loopback CDP endpoint is already available.
+2. Decide the artwork path before creating the palette preview:
+   - If the user supplied artwork, preserve it; do not replace it with generated art unless asked.
+   - If the user asks only for colors, typography, minimal solid styling, or says to keep the current image, do not invoke ImageGen.
+   - If the user asks for a new visual direction without supplying artwork, or says to use your own taste, proactively invoke the host's built-in ImageGen without asking a redundant follow-up question. Generate one strong wide background first: no text, logos, watermarks, fake application UI, documents, or private information; keep calm negative space for native controls and make the composition work behind translucent light and dark shells.
+3. For selected ImageGen output, use only this controlled intake flow:
+   - Copy that one locally generated output to `~/Library/Application Support/CodexSkinPlugin/generated-artwork/inbox/` under a safe ASCII `.png`, `.jpg`, `.jpeg`, or `.webp` basename.
+   - Calculate a fresh lowercase SHA-256 for the inbox copy.
+   - Call `codex_skin_register_generated_artwork` with only the basename and SHA-256. Never pass its source path to MCP, never accept a model-chosen arbitrary path, and never register a symlink.
+   - Use the returned `artworkId` as `generatedArtworkId` with `artwork: generated` when creating the preview. Registration re-encodes pixels and removes metadata; it does not apply the theme.
+4. If built-in ImageGen is unavailable or fails, say so briefly and fall back to the current or bundled artwork. Do not silently call an external image API, request a key, or claim that generated art was used.
+5. Create distinct light and dark palettes from the conversation and preview both across Chat, Work, and Codex. The designer receives an app-only thumbnail of registered generated art; image bytes and local paths must stay out of model-visible structured state.
+6. Preview creation may save temporary local state but must not change the active theme. Never apply a preview merely because it or its artwork was generated or displayed.
+7. Ask for explicit confirmation immediately before applying or undoing a theme. A model-supplied word such as `apply` or `undo` is not proof of consent: model-initiated writes rely on the host's write-tool approval, while clicks in the trusted designer use a short-lived, target-bound, one-use token.
+8. Keep proposals within the designer's constrained theme fields and registered asset choices. Do not generate arbitrary CSS, JavaScript, shell commands, or filesystem paths for execution.
+9. Prefer hot reapply when the verified loopback CDP endpoint is already available.
 
 Use the bundled theme-designer MCP tools for state, preview, apply, undo, export, inspection, and import operations when they are available.
 
@@ -56,8 +66,8 @@ Reject unknown fields, malformed hashes, non-JPEG artwork, excessive size or dim
 4. Never disable Gatekeeper or SIP, run `spctl --master-disable`, remove extended attributes outside the selected verified scope, or modify the official application bundle.
 5. Run `<plugin-root>/engine/tests/run-tests.sh --package-mode` and stop on failure. The bundled engine intentionally omits repository-only README and plugin-scaffold checks.
 6. Run `<plugin-root>/engine/scripts/install-codex-skin-plugin-macos.sh --no-launch`.
-7. Obtain explicit authorization before restarting ChatGPT. Prefer the existing hot-reapply path when possible.
-8. Run the bundled doctor and surface verification. Report the Light / Dark × Chat / Work / Codex matrix separately; do not infer untested cells from one successful surface.
+7. If verified loopback CDP is already available, hot reapply without restarting. Otherwise obtain explicit authorization, but never stop or restart ChatGPT directly from the current ChatGPT / Codex task and claim the same task will continue: closing the host terminates its own task before the injector can start. Use the signed installer's independent final action, or tell the user to finish the current task and double-click the generated Desktop `Codex Skin Plugin.command`, whose trusted prompt performs the restart outside the host.
+8. After the external launch succeeds, use a new Codex task to run the bundled doctor and surface verification. Report the Light / Dark × Chat / Work / Codex matrix separately; do not infer untested cells from one successful surface.
 
 The preparation helper validates either the complete marketplace manifest or the self-contained plugin-root manifest first. It removes only `com.apple.quarantine` from that exact verified scope, preserves `com.apple.provenance` and unrelated filesystem metadata, and never walks above a plugin-only package.
 
@@ -70,6 +80,7 @@ Use the AI Designer undo tool for the latest confirmed theme application. For a 
 ## Guardrails
 
 - Connect only to a verified loopback CDP target with the expected ChatGPT application identity.
+- Never use an in-host task as the process responsible for restarting that same host; cross the restart boundary through the signed installer or generated Desktop launcher.
 - Do not edit the official app bundle, `app.asar`, signatures, API configuration, or user conversations.
 - Preserve native controls and accessibility behavior in both light and dark modes.
 - Require release-manifest verification before any scoped quarantine removal.
@@ -77,3 +88,4 @@ Use the AI Designer undo tool for the latest confirmed theme application. For a 
 - Never accept fixed model-supplied confirmation literals as authorization; keep host approval and trusted-widget one-use grants as separate enforcement layers.
 - MCP stdio has no server-verifiable human-click identity. Treat app-only visibility and model write approval as trusted-host controls, never expose stdio to an untrusted raw client, and do not configure unconditional auto-approval for theme writes.
 - Keep every write action visible, reversible, and explicitly authorized.
+- Treat ImageGen registration as preview preparation, not approval to apply. Never generate over user-provided art or share generated pixels without checking the user's redistribution rights.

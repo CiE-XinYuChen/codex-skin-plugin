@@ -1,11 +1,11 @@
 # Codex Skin Plugin｜客户部署提示词
 
-使用方法：把完整的 `Codex-Skin-Plugin-1.0.0.zip`、同名 `.zip.sha256`、可信发布页（或独立可信消息）公布的 SHA-256、客户喜欢的主题图片（可选）和下面整段提示词，一起发送给客户自己的 macOS Codex。不要提前删除 ZIP 内的隐藏目录。`.sha256` 只便于核对，不能替代可信来源或发布者签名。
+使用方法：优先发送已签名并公证的 `Codex-Skin-Plugin-1.2.0-macOS-signed-notarized.dmg`。如需 AI 代部署 ZIP，再把完整的 `Codex-Skin-Plugin-1.2.0.zip`、同名 `.zip.sha256`、可信发布页（或独立可信消息）公布的 SHA-256、客户喜欢的主题图片（可选）和下面整段提示词，一起发送给客户自己的 macOS Codex。不要提前删除 ZIP 内的隐藏目录。`.sha256` 只便于核对，不能替代可信来源或发布者签名。
 
 ```text
 你是我这台 Mac 上的 Codex 主题部署工程师。请直接完成部署、自检和实机验收，不要只给教程，也不要在没有验证证据时声称完成。
 
-我随消息上传了“Codex-Skin-Plugin-1.0.0.zip”和同名 SHA-256 文件，并通过可信发布页或独立可信消息提供了预期 SHA-256。如果还有图片附件，请把图片作为我的主题素材；如果没有图片，使用项目自带的示例主题。
+我随消息上传了“Codex-Skin-Plugin-1.2.0.zip”和同名 SHA-256 文件，并通过可信发布页或独立可信消息提供了预期 SHA-256。如果还有图片附件，请把图片作为我的主题素材；如果没有图片，初次部署保留项目示例主题，之后在对话共创中请主动使用宿主内置 ImageGen 创作原创背景。
 
 最终目标：
 - 为合并后的官方 macOS ChatGPT Desktop 应用一套可持续使用、可更换素材、可验证、可一键恢复的主题；
@@ -49,7 +49,7 @@
    `~/.codex/codex-skin-plugin/scripts/customize-theme-macos.sh --image "<图片绝对路径>" --name "我的 Codex Skin Plugin" --no-apply`
    如果我在消息中另写了主题名称、口号或配色，则优先使用我提供的内容。必须让脚本完成图片转换与压缩，不要手工覆盖项目源文件。若没有图片，保留项目内置示例主题。
 
-7. 我明确授权你在本次部署中关闭并重启官方 ChatGPT 桌面应用一次，以启用本机回环 CDP。只允许处理官方 ChatGPT / Codex 及本项目可核验身份的注入守护进程，不得关闭其他应用。使用安装后的启动脚本执行真实重启，不要让我自行猜测是否生效。
+7. 首次启用本机回环 CDP 需要关闭 ChatGPT，但当前 Codex 任务也会随宿主退出，不能在任务内重启后声称自己还能继续。不要从当前任务直接关闭 ChatGPT。请在完成前六步后明确告诉我双击桌面的 `Codex Skin Plugin.command`，由该独立启动器显示重启确认并完成真实启动；ChatGPT 重新打开后，我会在一个新任务中发送“继续验证”。只允许启动器处理官方 ChatGPT / Codex 及本项目可核验身份的注入守护进程，不得关闭其他应用。
 
 8. 启动后先运行：
    `~/.codex/codex-skin-plugin/scripts/doctor-macos.sh --require-live`
@@ -64,7 +64,7 @@
    - `Codex Skin Plugin - Verify.command`
    - `Codex Skin Plugin - Restore.command`
 
-   AI Designer 是可选的本机 ChatGPT App / MCP 服务。Codex Plugin 会通过 stdio 自动启动；连接 ChatGPT 自定义 App 时，先阅读 `<ENGINE>/ai-designer/README.md`，只允许使用 OpenAI Secure MCP Tunnel 直接启动 stdio MCP。不得开放本机 HTTP 入口或把静态密钥放进 URL。AI 只能提交受约束的主题字段，不得接受任意 CSS、脚本或文件路径。
+   AI Designer 是可选的本机 ChatGPT App / MCP 服务。Codex Plugin 会通过 stdio 自动启动；连接 ChatGPT 自定义 App 时，先阅读 `<ENGINE>/ai-designer/README.md`，只允许使用 OpenAI Secure MCP Tunnel 直接启动 stdio MCP。不得开放本机 HTTP 入口或把静态密钥放进 URL。用户未提供图片并要求 AI 自由设计时，应主动使用宿主内置 ImageGen；只可通过固定 inbox、安全 basename 与 SHA-256 注册选中的生成图。AI 只能提交受约束的主题字段和已注册素材 ID，不得接受任意 CSS、脚本或文件路径。
 
 10. 如果失败，读取 `~/Library/Application Support/CodexSkinPlugin/` 下的日志并继续修复。不得降低代码签名、回环端口归属、PID 身份、原生结构或截图验证标准；不得用“预计重启后生效”“应该完成”等措辞代替验收。
 
@@ -80,5 +80,5 @@
 - 官方应用代码签名是否仍有效；
 - 明确说明官方 `.app` 和 `app.asar` 均未被修改。
 
-如果尚未取得 `pass: true` 或实机界面不符合要求，请明确报告当前失败原因并继续修复，不要提前结束任务。
+如果首次 CDP 尚未启动，应停在第 7 步等待我通过独立桌面启动器跨过重启边界，不要声称已经生效。新任务中若尚未取得 `pass: true` 或实机界面不符合要求，请明确报告当前失败原因并继续修复，不要提前结束任务。
 ```

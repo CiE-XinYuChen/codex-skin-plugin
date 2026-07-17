@@ -1,7 +1,7 @@
 #!/bin/bash
 
 set -euo pipefail
-. "$(cd "$(dirname "$0")" && pwd -P)/common-macos.sh"
+. "$(cd "$(/usr/bin/dirname "$0")" && pwd -P)/common-macos.sh"
 
 PORT=9341
 CREATE_LAUNCHERS="true"
@@ -41,7 +41,7 @@ deploy_project() {
 }
 
 if [ "$IN_PLACE" = "false" ] && [ "$PROJECT_ROOT" != "$INSTALL_ROOT" ]; then
-  /bin/mkdir -p "$(dirname "$INSTALL_ROOT")"
+  /bin/mkdir -p "$(/usr/bin/dirname "$INSTALL_ROOT")"
   deploy_project
   install_args=(--in-place --port "$PORT")
   [ "$CREATE_LAUNCHERS" = "true" ] || install_args+=(--no-launchers)
@@ -52,6 +52,7 @@ fi
 discover_codex_app
 require_macos_runtime
 ensure_state_root
+ensure_generated_artwork_dirs
 [ -f "$CONFIG_PATH" ] || fail "Codex configuration was not found at $CONFIG_PATH. Launch ChatGPT.app once, close it, and rerun the installer."
 ensure_active_theme
 "$NODE" "$SCRIPT_DIR/theme-config.mjs" install "$CONFIG_PATH" "$THEME_BACKUP_PATH"

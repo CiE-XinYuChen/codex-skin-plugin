@@ -4,7 +4,7 @@
 # and does not restore the official base theme backup.
 
 set -euo pipefail
-. "$(cd "$(dirname "$0")" && pwd -P)/common-macos.sh"
+. "$(cd "$(/usr/bin/dirname "$0")" && pwd -P)/common-macos.sh"
 
 PORT=9341
 PORT_EXPLICIT="false"
