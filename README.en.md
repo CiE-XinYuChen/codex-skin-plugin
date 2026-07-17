@@ -39,6 +39,23 @@
 
 The installer is Developer ID signed, Apple-notarized, and stapled. It does not modify `ChatGPT.app`, `app.asar`, or the app signature, and it never disables Gatekeeper or SIP.
 
+## Theme showcase
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/showcase/theme-kipfel-workshop.png" alt="Soft workshop theme"></td>
+    <td width="33%"><img src="docs/images/showcase/theme-red-command.png" alt="Red command theme"></td>
+    <td width="33%"><img src="docs/images/showcase/theme-silver-orbit.png" alt="Silver orbit theme"></td>
+  </tr>
+  <tr>
+    <td align="center">Soft Workshop</td>
+    <td align="center">Red Command</td>
+    <td align="center">Silver Orbit</td>
+  </tr>
+</table>
+
+These user-provided screenshots are customization examples only. They are not bundled with the installer and do not grant or imply rights to any depicted person, character, or trademark. Use and share only artwork you have permission to use.
+
 ## Install
 
 1. Download the DMG and matching `.sha256` file, then verify the SHA-256.

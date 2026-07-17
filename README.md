@@ -39,6 +39,23 @@
 
 安装包已使用 Developer ID 签名、通过 Apple 公证并完成 Staple。项目不会修改官方 `ChatGPT.app`、`app.asar` 或应用签名，也不会关闭 Gatekeeper 或 SIP。
 
+## 效果参考
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/showcase/theme-kipfel-workshop.png" alt="柔光工坊主题效果"></td>
+    <td width="33%"><img src="docs/images/showcase/theme-red-command.png" alt="红黑指挥主题效果"></td>
+    <td width="33%"><img src="docs/images/showcase/theme-silver-orbit.png" alt="冷银轨道主题效果"></td>
+  </tr>
+  <tr>
+    <td align="center">柔光工坊</td>
+    <td align="center">红黑指挥</td>
+    <td align="center">冷银轨道</td>
+  </tr>
+</table>
+
+以上为用户提供的个性化效果参考，不随安装包分发，也不代表项目对图片中人物、角色或商标的授权与背书。请只使用你有权使用和分享的素材。
+
 ## 安装
 
 1. 下载 DMG 和同名 `.sha256` 文件，并核对 SHA-256。
