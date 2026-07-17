@@ -87,7 +87,7 @@ trap '/bin/rm -rf "$TMP"' EXIT
 PAYLOAD_JSON="$("$NODE" "$ROOT/scripts/injector.mjs" --check-payload --theme-dir "$TMP/theme")"
 "$NODE" -e '
   const value = JSON.parse(process.argv[1]);
-  if (!value.pass || value.version !== "1.3.0" || value.testedAppBaseline !== "26.707.91948" ||
+  if (!value.pass || value.version !== "1.3.1" || value.testedAppBaseline !== "26.707.91948" ||
       value.themeName !== "测试主题" || value.imageBytes < 1 ||
       JSON.stringify(value.supportedSurfaces) !== JSON.stringify(["chat", "work", "codex"])) process.exit(1);
 ' "$PAYLOAD_JSON"
@@ -187,7 +187,7 @@ if CODEX_SKIN_HANDOFF_TEST_MODE=1 HANDOFF_CAPTURE="$HANDOFF_CAPTURE" \
   exit 1
 fi
 
-/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.3.0" ]' _ "$ROOT"
+/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.3.1" ]' _ "$ROOT"
 
 # A reader/startup must wait while another process has temporarily displaced
 # the active theme during an atomic swap. It must not recreate the bundled
@@ -539,6 +539,11 @@ if [ "$TEST_MODE" = "repo" ]; then
   /usr/bin/grep -q 'codex_skin_import_theme_pack' "$ROOT/ai-designer/src/server.ts"
   /usr/bin/grep -q 'codex_skin_apply_imported_theme' "$ROOT/ai-designer/src/server.ts"
   /usr/bin/grep -q 'codex_skin_handoff_restart' "$ROOT/ai-designer/src/server.ts"
+  /usr/bin/grep -q 'codex_skin_handoff_restart_from_widget' "$ROOT/ai-designer/src/server.ts"
+  /usr/bin/grep -q 'restart-handoff' "$ROOT/ai-designer/src/user-presence.ts"
+  /usr/bin/grep -q '安全重启并应用' "$ROOT/ai-designer/web/designer-widget.html"
+  /usr/bin/grep -q 'successfulStructured' "$ROOT/ai-designer/web/designer-widget.html"
+  /usr/bin/grep -q 'const live = await hotApply();' "$ROOT/ai-designer/src/theme-engine.ts"
   /usr/bin/grep -q 'spawn("/usr/bin/open", \["-b", "com.apple.Terminal", RESTART_HANDOFF_PATH\]' "$ROOT/ai-designer/src/server.ts"
   [ -x "$ROOT/Codex Skin Plugin Restart Handoff.command" ]
   /bin/bash -n "$ROOT/Codex Skin Plugin Restart Handoff.command"
@@ -617,6 +622,8 @@ if [ "$TEST_MODE" = "repo" ]; then
   /usr/bin/grep -q 'Never stop or restart ChatGPT directly from the current task' \
     "$PLUGIN_ROOT/skills/codex-skin-plugin/SKILL.md"
   /usr/bin/grep -q 'codex_skin_handoff_restart' \
+    "$PLUGIN_ROOT/skills/codex-skin-plugin/SKILL.md"
+  /usr/bin/grep -q 'codex_skin_handoff_restart_from_widget' \
     "$PLUGIN_ROOT/skills/codex-skin-plugin/SKILL.md"
   SDK="$(/usr/bin/xcrun --sdk macosx --show-sdk-path)"
   CLANG="$(/usr/bin/xcrun --find clang)"

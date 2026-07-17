@@ -189,6 +189,19 @@
     .empty p { margin: 0 auto; max-width: 520px; font-size: 12px; line-height: 1.6; }
     .notice { display: none; margin: 0 18px 14px; padding: 9px 11px; border-radius: 10px; color: var(--host-muted); background: color-mix(in srgb, #e6a23c 13%, transparent); font-size: 10px; line-height: 1.45; }
     .notice.visible { display: block; }
+    .restart-card {
+      display: none; align-items: center; justify-content: space-between; gap: 16px;
+      margin: 0 18px 14px; padding: 13px 14px; border: 1px solid color-mix(in srgb, #8c7cff 26%, var(--host-line));
+      border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, #8c7cff 10%, transparent), color-mix(in srgb, #e35f79 8%, transparent));
+    }
+    .restart-card.visible { display: flex; }
+    .restart-copy { min-width: 0; }
+    .restart-copy h3 { margin: 0 0 4px; font-size: 11px; }
+    .restart-copy p { margin: 0; color: var(--host-muted); font-size: 10px; line-height: 1.45; }
+    .restart-actions { display: flex; flex: 0 0 auto; gap: 7px; }
+    .restart-actions button { min-height: 32px; padding: 7px 10px; border: 1px solid var(--host-line); border-radius: 9px; color: var(--host-text); background: var(--host-card); cursor: pointer; font-size: 10px; font-weight: 680; }
+    .restart-actions .confirm { color: white; border-color: transparent; background: linear-gradient(135deg,#8c7cff,#e35f79); }
+    .restart-actions button:disabled { cursor: wait; opacity: .55; }
     @media (max-width: 650px) {
       .studio { border-radius: 18px; }
       .status { display: none; }
@@ -202,6 +215,8 @@
       .composer { left: 20px; right: 20px; }
       .detail-grid { grid-template-columns: 1fr; }
       .chat-panel { width: calc(100% - 12px); }
+      .restart-card { align-items: stretch; flex-direction: column; }
+      .restart-actions { justify-content: flex-end; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
   </style>
@@ -221,7 +236,16 @@
     </div>
   </main>
   <script type="module">
-    const state = { data: null, mode: "auto", surface: "codex", busy: false, artwork: null };
+    const state = {
+      data: null,
+      mode: "auto",
+      surface: "codex",
+      busy: false,
+      artwork: null,
+      restartRequired: false,
+      restartScheduled: false,
+      restartDetail: "",
+    };
     const root = document.documentElement;
     const container = document.getElementById("designer-content");
     const title = document.getElementById("theme-name");
@@ -261,6 +285,17 @@
       return result?.structuredContent || result?.result?.structuredContent || result?.toolOutput || result || null;
     }
 
+    function successfulStructured(result) {
+      const envelope = result?.result || result;
+      if (envelope?.isError === true) {
+        const detail = Array.isArray(envelope.content)
+          ? envelope.content.find((item) => item?.type === "text" && typeof item.text === "string")?.text
+          : null;
+        throw new Error(detail || "Codex Skin 操作未完成，请重试。");
+      }
+      return structured(result);
+    }
+
     function toolMetadata(result) {
       return result?._meta
         || result?.result?._meta
@@ -287,6 +322,7 @@
 
     async function requestUserPresence(action, targetRef) {
       const response = await callTool("codex_skin_request_user_presence", { action, targetRef });
+      successfulStructured(response);
       const grant = toolMetadata(response)?.["codexSkin/userPresence"];
       if (!grant || grant.action !== action || grant.targetRef !== targetRef
           || !/^[A-Za-z0-9_-]{43}$/.test(String(grant.token || ""))) {
@@ -405,7 +441,7 @@
     }
 
     function syncActionButtons() {
-      document.querySelectorAll(".actions button").forEach((item) => { item.disabled = state.busy; });
+      document.querySelectorAll(".actions button, .restart-card button").forEach((item) => { item.disabled = state.busy; });
       const undo = document.querySelector('[data-action="undo"]');
       const apply = document.querySelector('[data-action="apply"]');
       if (undo) undo.disabled = state.busy || !state.data?.capabilities?.undo;
@@ -498,6 +534,44 @@
         notice.classList.add("visible");
       }
 
+      const restartCard = document.createElement("section");
+      restartCard.className = `restart-card${state.restartRequired || state.restartScheduled ? " visible" : ""}`;
+      restartCard.setAttribute("aria-live", "polite");
+      const restartCopy = document.createElement("div");
+      restartCopy.className = "restart-copy";
+      const restartTitle = document.createElement("h3");
+      restartTitle.textContent = state.restartScheduled ? "安全重启已安排" : "需要重启后显示新主题";
+      const restartText = document.createElement("p");
+      restartText.textContent = state.restartScheduled
+        ? "ChatGPT 即将关闭并重新打开；当前任务会结束，重开后在新任务中验证主题。"
+        : (state.restartDetail || "主题已安全保存，但当前窗口无法热更新。你可以稍后处理，或在这里确认安全重启。");
+      restartCopy.append(restartTitle, restartText);
+      restartCard.append(restartCopy);
+      if (!state.restartScheduled) {
+        const restartActions = document.createElement("div");
+        restartActions.className = "restart-actions";
+        const later = button("稍后", "", () => {
+          state.restartRequired = false;
+          buildDesigner();
+          showNotice("主题已保存。你可以稍后再次点击“应用这套主题”来重试热更新。");
+        });
+        const restart = button("安全重启并应用", "confirm", () => withBusy(async () => {
+          const expectedStateVersion = state.data.stateVersion;
+          const targetRef = `state-${expectedStateVersion}`;
+          const userPresenceToken = await requestUserPresence("restart-handoff", targetRef);
+          const result = successfulStructured(await callTool("codex_skin_handoff_restart_from_widget", {
+            expectedStateVersion,
+            userPresenceToken,
+          }));
+          if (result?.scheduled !== true) throw new Error("安全重启交接没有成功安排，请重试。");
+          state.restartScheduled = true;
+          state.restartRequired = true;
+          buildDesigner();
+        }));
+        restartActions.append(later, restart);
+        restartCard.append(restartActions);
+      }
+
       const actions = document.createElement("div");
       actions.className = "actions";
       const refine = button("让 AI 再优化", "", () => {
@@ -506,20 +580,26 @@
       const undo = button("撤销上次应用", "", () => withBusy(async () => {
         const expectedStateVersion = state.data.stateVersion;
         const userPresenceToken = await requestUserPresence("undo-last-apply", `state-${expectedStateVersion}`);
-        const result = structured(await callTool("codex_skin_undo_last_apply", { expectedStateVersion, userPresenceToken }));
+        const result = successfulStructured(await callTool("codex_skin_undo_last_apply", { expectedStateVersion, userPresenceToken }));
+        state.restartRequired = result?.restored?.live === false;
+        state.restartScheduled = false;
+        state.restartDetail = result?.restored?.detail || "";
         if (result?.kind) hydrate(result);
         showNotice(result?.restored?.detail || "已恢复上一套主题。");
       }));
       undo.dataset.action = "undo";
       const apply = button("应用这套主题", "primary", () => withBusy(async () => {
         const userPresenceToken = await requestUserPresence("apply-preview", previewData.previewId);
-        const result = structured(await callTool("codex_skin_apply_preview", { previewId: previewData.previewId, userPresenceToken }));
+        const result = successfulStructured(await callTool("codex_skin_apply_preview", { previewId: previewData.previewId, userPresenceToken }));
+        state.restartRequired = result?.applied?.live === false;
+        state.restartScheduled = false;
+        state.restartDetail = result?.applied?.detail || "";
         if (result?.kind) hydrate(result);
         showNotice(result?.applied?.detail || "主题已应用，并创建了撤销点。");
       }));
       apply.dataset.action = "apply";
       actions.append(refine, undo, apply);
-      container.append(toolbar, canvas, details, notice, actions);
+      container.append(toolbar, canvas, details, notice, restartCard, actions);
       renderPreviewMode();
       syncActionButtons();
     }

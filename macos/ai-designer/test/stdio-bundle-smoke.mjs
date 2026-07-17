@@ -139,6 +139,7 @@ try {
     "codex_skin_export_theme_pack",
     "codex_skin_get_state",
     "codex_skin_handoff_restart",
+    "codex_skin_handoff_restart_from_widget",
     "codex_skin_import_theme_pack",
     "codex_skin_inspect_theme_pack",
     "codex_skin_register_generated_artwork",
@@ -157,6 +158,18 @@ try {
   if (presenceTool?.annotations?.readOnlyHint !== true
       || presenceTool?._meta?.ui?.visibility?.join(",") !== "app") {
     throw new Error("Bundled MCP lost its app-only user-presence boundary.");
+  }
+  const widgetRestartTool = tools.tools.find((tool) => tool.name === "codex_skin_handoff_restart_from_widget");
+  if (widgetRestartTool?.annotations?.readOnlyHint !== false
+      || widgetRestartTool?.annotations?.destructiveHint !== true
+      || widgetRestartTool?.annotations?.openWorldHint !== false
+      || widgetRestartTool?._meta?.ui?.visibility?.join(",") !== "app"
+      || !widgetRestartTool?.inputSchema?.properties?.expectedStateVersion
+      || !widgetRestartTool?.inputSchema?.properties?.userPresenceToken
+      || widgetRestartTool?.inputSchema?.properties?.path
+      || widgetRestartTool?.inputSchema?.properties?.command
+      || widgetRestartTool?.inputSchema?.properties?.port) {
+    throw new Error("Bundled MCP lost the app-only restart-card authorization boundary.");
   }
   const generatedArtworkTool = tools.tools.find((tool) => tool.name === "codex_skin_register_generated_artwork");
   if (generatedArtworkTool?.annotations?.readOnlyHint !== false
@@ -181,6 +194,7 @@ try {
     "codex_skin_import_theme_pack",
     "codex_skin_apply_imported_theme",
     "codex_skin_handoff_restart",
+    "codex_skin_handoff_restart_from_widget",
     "codex_skin_undo_last_apply",
   ]) {
     const tool = tools.tools.find((candidate) => candidate.name === name);
@@ -198,7 +212,9 @@ try {
   const widgetText = widget.contents.map((content) => content.text || "").join("\n");
   if (!widgetText.includes('data-host-theme="dark"') || !widgetText.includes("codex-skin-designer")
       || !widgetText.includes("codexSkin/previewArtwork") || !widgetText.includes("ImageGen artwork")
-      || !widgetText.includes("应用按钮已停用") || !widgetText.includes("data-has-artwork")) {
+      || !widgetText.includes("应用按钮已停用") || !widgetText.includes("data-has-artwork")
+      || !widgetText.includes("安全重启并应用") || !widgetText.includes("codex_skin_handoff_restart_from_widget")
+      || !widgetText.includes("successfulStructured")) {
     throw new Error("Bundled MCP designer resource is incomplete.");
   }
 
@@ -220,7 +236,7 @@ try {
     if (serialized.includes(forbiddenPath)) throw new Error(`Bundled MCP exposed a local path: ${forbiddenPath}`);
   }
 
-  process.stdout.write(`PASS: stdio-only offline AI Designer rejected a missing transport flag, returned a nonresident launcher guide, and exposed ${names.length} MCP tools including the no-input destructive restart handoff plus its widget.\n`);
+  process.stdout.write(`PASS: stdio-only offline AI Designer rejected a missing transport flag, returned a nonresident launcher guide, and exposed ${names.length} MCP tools including separate model and card restart handoffs plus its widget.\n`);
 } catch (error) {
   if (stderr) process.stderr.write(stderr);
   throw error;

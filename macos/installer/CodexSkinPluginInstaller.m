@@ -319,7 +319,7 @@ int main(void) {
     success.icon = NSApp.applicationIconImage;
     success.messageText = @"Codex Skin Plugin 与主题引擎已安装";
     success.informativeText = [NSString stringWithFormat:
-        @"版本 %@ 已安装并启用。点击继续后，安装器会%@ ChatGPT，以回环 CDP 启动主题引擎，再打开 Codex 插件页。随后新建任务并说：\n\n“使用 codex-skin-plugin 按你喜欢的风格设计浅色和深色主题；没有提供图片时，请主动使用 ImageGen 创作背景。先预览，不要立即应用。”\n\n选择“稍后”不会启用实时主题。之后可在对话中单独授权 Codex 自动交接重启；桌面的 Codex Skin Plugin.command 仅作为回退入口。",
+        @"版本 %@ 已安装并启用。点击继续后，安装器会%@ ChatGPT，以回环 CDP 启动主题引擎，再打开 Codex 插件页。随后新建任务并说：\n\n“使用 codex-skin-plugin 按你喜欢的风格设计浅色和深色主题；没有提供图片时，请主动使用 ImageGen 创作背景。先预览，不要立即应用。”\n\n选择“稍后”不会启用实时主题。之后可直接在设计器卡片点击应用；若需要重启，卡片会原位显示独立确认，无需在聊天框输入确认。桌面的 Codex Skin Plugin.command 仅作为回退入口。",
         version,
         chatGPTRunning ? @"受控重启" : @"启动"];
     [success addButtonWithTitle:chatGPTRunning ? @"重启、应用主题并打开 Codex"

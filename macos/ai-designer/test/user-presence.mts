@@ -48,4 +48,12 @@ assert.throws(
 );
 grants.consume(newest.token, "apply-preview", "aaaaaaaaaaaaaaaa");
 
-process.stdout.write("PASS: widget confirmation grants are random, target-bound, short-lived, and one-use.\n");
+const restart = grants.issue("restart-handoff", "state-9");
+grants.consume(restart.token, "restart-handoff", "state-9");
+assert.throws(
+  () => grants.consume(restart.token, "restart-handoff", "state-9"),
+  /missing, expired, or already used/,
+  "A restart-card grant must be one-use.",
+);
+
+process.stdout.write("PASS: widget apply, undo, and restart-card grants are random, target-bound, short-lived, and one-use.\n");

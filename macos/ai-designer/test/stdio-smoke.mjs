@@ -26,6 +26,7 @@ const expected = [
   "codex_skin_export_theme_pack",
   "codex_skin_get_state",
   "codex_skin_handoff_restart",
+  "codex_skin_handoff_restart_from_widget",
   "codex_skin_import_theme_pack",
   "codex_skin_inspect_theme_pack",
   "codex_skin_register_generated_artwork",
@@ -67,6 +68,7 @@ try {
   const expectedSafety = {
     codex_skin_get_state: [true, false],
     codex_skin_handoff_restart: [false, true],
+    codex_skin_handoff_restart_from_widget: [false, true],
     codex_skin_create_preview: [false, false],
     codex_skin_show_designer: [true, false],
     codex_skin_apply_preview: [false, true],
@@ -87,6 +89,15 @@ try {
   if (byName.get("codex_skin_request_user_presence")?._meta?.ui?.visibility?.join(",") !== "app") {
     throw new Error("User-presence token issuer must be hidden from the model and exposed only to the app UI.");
   }
+  const widgetRestartTool = byName.get("codex_skin_handoff_restart_from_widget");
+  if (widgetRestartTool?._meta?.ui?.visibility?.join(",") !== "app"
+      || !widgetRestartTool?.inputSchema?.properties?.expectedStateVersion
+      || !widgetRestartTool?.inputSchema?.properties?.userPresenceToken
+      || widgetRestartTool?.inputSchema?.properties?.path
+      || widgetRestartTool?.inputSchema?.properties?.command
+      || widgetRestartTool?.inputSchema?.properties?.port) {
+    throw new Error("Restart-card handoff must be app-only and accept only state version plus one-use user presence.");
+  }
   const generatedArtworkSchema = byName.get("codex_skin_register_generated_artwork")?.inputSchema;
   if (generatedArtworkSchema?.additionalProperties !== false
       || !generatedArtworkSchema?.properties?.fileName
@@ -106,6 +117,7 @@ try {
     "codex_skin_import_theme_pack",
     "codex_skin_apply_imported_theme",
     "codex_skin_handoff_restart",
+    "codex_skin_handoff_restart_from_widget",
     "codex_skin_undo_last_apply",
   ]) {
     const schema = byName.get(name)?.inputSchema;
@@ -330,11 +342,13 @@ try {
   const widgetText = widget.contents.map((content) => ("text" in content ? content.text : "")).join("\n");
   if (!widgetText.includes('data-host-theme="dark"') || !widgetText.includes("codex-skin-designer")
       || !widgetText.includes("codexSkin/previewArtwork") || !widgetText.includes("ImageGen artwork")
-      || !widgetText.includes("应用按钮已停用") || !widgetText.includes("data-has-artwork")) {
+      || !widgetText.includes("应用按钮已停用") || !widgetText.includes("data-has-artwork")
+      || !widgetText.includes("安全重启并应用") || !widgetText.includes("codex_skin_handoff_restart_from_widget")
+      || !widgetText.includes("successfulStructured")) {
     throw new Error("Designer resource content is incomplete.");
   }
 
-  process.stdout.write(`PASS: stdio MCP exposed ${actual.length} tools with controlled ImageGen artwork, a no-input destructive restart handoff, prompt-injection-safe package results, host-owned write approval metadata, one-use widget confirmation, and the designer resource.\n`);
+  process.stdout.write(`PASS: stdio MCP exposed ${actual.length} tools with controlled ImageGen artwork, model and card restart handoffs, prompt-injection-safe package results, host-owned write approval metadata, one-use widget confirmation, and the designer resource.\n`);
 } catch (error) {
   if (stderr) process.stderr.write(stderr);
   throw error;

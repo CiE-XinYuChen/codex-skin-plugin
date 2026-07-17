@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 export const USER_PRESENCE_TTL_MS = 90_000;
 export const MAX_USER_PRESENCE_GRANTS = 64;
 
-export type UserPresenceAction = "apply-preview" | "undo-last-apply";
+export type UserPresenceAction = "apply-preview" | "undo-last-apply" | "restart-handoff";
 
 type Grant = {
   action: UserPresenceAction;

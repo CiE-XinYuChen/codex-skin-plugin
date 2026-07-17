@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.3.0" src="https://img.shields.io/badge/version-1.3.0-D84F6A?style=flat-square">
+  <img alt="Version 1.3.1" src="https://img.shields.io/badge/version-1.3.1-D84F6A?style=flat-square">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-ChatGPT.app-111827?style=flat-square&logo=apple">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-10A37F?style=flat-square">
 </p>
@@ -21,7 +21,7 @@
 
 ## Current release
 
-**Codex Skin Plugin 1.3.0** is the current release. The independent version sequence started at 1.0.0 and does not continue the old Dream Skin repository's versions or runtime identifiers.
+**Codex Skin Plugin 1.3.1** is the current release. The independent version sequence started at 1.0.0 and does not continue the old Dream Skin repository's versions or runtime identifiers.
 
 | Item | Current support |
 | --- | --- |
@@ -29,7 +29,7 @@
 | Surfaces | Chat, ChatGPT Work, and Codex |
 | Appearance | Separate light and dark palettes; follows the app appearance automatically |
 | Current structure baseline | `26.707.91948` (`com.openai.codex`) |
-| Windows | Legacy implementation; not yet at macOS 1.3.0 feature parity |
+| Windows | Legacy implementation; not yet at macOS 1.3.1 feature parity |
 
 Official app updates can change the DOM. Run Verify after updating ChatGPT. Structure detection is best-effort compatibility, not a guarantee for untested future builds.
 
@@ -39,12 +39,12 @@ Official app updates can change the DOM. Run Verify after updating ChatGPT. Stru
 - **Co-designs with AI** — when you provide no image and invite its own visual direction, ChatGPT proactively uses built-in ImageGen for the background, then proposes coordinated light and dark themes, previews them before approval, and keeps an undo point when applied.
 - **Shares themes safely** — exports a data-only `.codexskin` file that recipients inspect and hash-bind before importing; applying is a separate action.
 - **Installs as a Codex plugin** — bundles the deployment skill, AI Designer MCP server, sharing tools, and complete macOS engine.
-- **Hands restart off automatically** — when hot apply is unavailable, Codex can open a manifest-verified one-shot external launcher after separate user approval, instead of asking for a Desktop `.command` double-click.
+- **Card-based apply and restart** — apply directly from the preview card; if hot apply is unavailable, the card shows “Later / Restart safely and apply” without typed confirmation or a Desktop `.command` double-click.
 - **Restores cleanly** — removes the injected theme without changing model providers, API keys, or base URLs.
 
 ## Double-click install for Codex (recommended)
 
-1. Download `Codex-Skin-Plugin-1.3.0-macOS-signed-notarized.dmg` and its `.sha256` from [GitHub Releases](https://github.com/CiE-XinYuChen/codex-skin-plugin/releases).
+1. Download `Codex-Skin-Plugin-1.3.1-macOS-signed-notarized.dmg` and its `.sha256` from [GitHub Releases](https://github.com/CiE-XinYuChen/codex-skin-plugin/releases).
 2. Verify SHA-256, open the DMG, and double-click **Codex Skin Plugin Installer.app**.
 3. The installer registers the marketplace, installs the plugin and complete theme engine, then starts or restarts ChatGPT from the independent installer before opening Codex. Start a new task and say:
 
@@ -52,7 +52,7 @@ Official app updates can change the DOM. Run Verify after updating ChatGPT. Stru
 Use codex-skin-plugin to design coordinated light and dark themes in your preferred style. If I provide no image, proactively create the background with ImageGen. Preview everything before applying.
 ```
 
-If a saved theme cannot hot-apply, Codex asks separately for permission to close and reopen ChatGPT, then hands off to the independent launcher automatically. Restart ends the current task; open a new task to verify after the app returns.
+If a saved theme cannot hot-apply, the designer presents a separate restart confirmation card and hands off automatically after its button is clicked. Restart ends the current task; open a new task to verify after the app returns.
 
 The installer is universal for Apple Silicon and Intel. The release DMG is Developer ID signed, Apple-notarized, and stapled. It does not modify `ChatGPT.app`, `app.asar`, or Gatekeeper. Managed devices may still require an administrator to allow local marketplaces, plugins, and MCP.
 
@@ -81,7 +81,7 @@ From a fresh source checkout, complete the one-time locked dependency bootstrap 
 
 ```bash
 cd macos
-./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.3.0.zip"
+./scripts/build-client-release.sh "$HOME/Desktop/Codex-Skin-Plugin-1.3.1.zip"
 ```
 
 The build also creates a `.sha256` sidecar. Distribute the ZIP together with a SHA-256 from a trusted channel and any intended theme artwork. Do not distribute only the CSS or part of the hidden engine.
@@ -91,8 +91,8 @@ The build also creates a `.sha256` sidecar. Distribute the ZIP together with a S
 Build a local marketplace package from `macos/`:
 
 ```bash
-./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.3.0.zip"
-./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.3.0-unsigned.zip"
+./scripts/build-plugin-release.sh "$HOME/Desktop/codex-skin-plugin-v1.3.1.zip"
+./scripts/build-installer-app.sh "$HOME/Desktop/Codex-Skin-Plugin-Installer-1.3.1-unsigned.zip"
 ```
 
 After extracting it, move the complete marketplace to a stable directory before installing:

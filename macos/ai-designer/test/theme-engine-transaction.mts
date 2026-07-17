@@ -80,6 +80,12 @@ try {
   const first = await engine.createPreview(draft("First", "#B52342"));
   await engine.applyPreview(first.previewId);
   assert.equal((await readJson(path.join(activeTheme, "theme.json"))).id, `ai-${first.previewId}`);
+  const stateAfterFirstApply = await readJson(designerState);
+  const idempotentPreview = await engine.applyPreview(first.previewId);
+  assert.equal((idempotentPreview.applied as Record<string, unknown>).alreadyApplied, true);
+  assert.equal((idempotentPreview.applied as Record<string, unknown>).live, false);
+  assert.match(String((idempotentPreview.applied as Record<string, unknown>).detail), /restart confirmation shown in the designer card/);
+  assert.equal((await readJson(designerState)).stateVersion, stateAfterFirstApply.stateVersion);
   const publicStateAfterApply = await engine.getDesignerState();
   const publicActiveAi = (publicStateAfterApply.active as Record<string, unknown>).ai as Record<string, unknown>;
   assert.deepEqual(publicActiveAi, { mood: "focused", previewId: first.previewId });

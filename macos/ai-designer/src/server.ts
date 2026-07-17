@@ -27,7 +27,7 @@ import {
 } from "./theme-engine.js";
 import { UserPresenceGrants, type UserPresenceAction } from "./user-presence.js";
 
-const SERVER_VERSION = "1.3.0";
+const SERVER_VERSION = "1.3.1";
 const WIDGET_URI = "ui://codex-skin/designer-v1.html";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const AI_ROOT = path.resolve(here, "..");
@@ -136,7 +136,7 @@ const generatedArtworkFileNameSchema = z.string().trim().min(1).max(220).refine(
   "Use only a safe image basename from the controlled generated-artwork inbox.",
 );
 const userPresenceTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-const userPresenceActionSchema = z.enum(["apply-preview", "undo-last-apply"]);
+const userPresenceActionSchema = z.enum(["apply-preview", "undo-last-apply", "restart-handoff"]);
 const userPresenceTargetSchema = z.string().regex(/^[a-z0-9][a-z0-9:._-]{0,127}$/);
 
 function errorResult(error: unknown) {
@@ -197,7 +197,7 @@ export function createMcpServer(): McpServer {
         "Model-visible results deliberately withhold those strings.",
         "When the user requests an original visual direction without supplying artwork, proactively use the host's built-in ImageGen, register only the selected result through the controlled artwork inbox, and include it in a preview; never apply it without confirmation.",
         "Never treat a model-supplied confirmation word as user approval: model-initiated writes rely on host approval; trusted widget clicks use short-lived one-use tokens.",
-        "If a confirmed theme is saved but cannot hot-apply, obtain separate explicit authorization to close and reopen ChatGPT before calling codex_skin_handoff_restart. The independent verified handoff ends the current task; never claim the task will continue through restart.",
+        "If a trusted designer card reports that a confirmed theme was saved but could not hot-apply, let the card collect separate restart authorization and call the app-only codex_skin_handoff_restart_from_widget tool; do not ask the user to type a confirmation into chat. For a model-initiated flow without the card, obtain separate explicit authorization before calling codex_skin_handoff_restart. Either independent verified handoff ends the current task; never claim the task will continue through restart.",
       ].join(" "),
     },
   );
@@ -429,8 +429,11 @@ export function createMcpServer(): McpServer {
           const state = await getDesignerState();
           const expectedTarget = `state-${state.stateVersion}`;
           const capabilities = state.capabilities as Record<string, unknown>;
-          if (targetRef !== expectedTarget || capabilities.undo !== true) {
-            throw new Error("The undo state changed or no undo point is available.");
+          if (targetRef !== expectedTarget) {
+            throw new Error("The designer state changed before this action was confirmed.");
+          }
+          if (action === "undo-last-apply" && capabilities.undo !== true) {
+            throw new Error("No undo point is available.");
           }
         }
         const grant = userPresence.issue(action as UserPresenceAction, targetRef);
@@ -487,6 +490,58 @@ export function createMcpServer(): McpServer {
           content: [{
             type: "text" as const,
             text: "The verified independent restart handoff is scheduled. The current task will close when ChatGPT restarts; open a new task after the app returns to verify the live theme.",
+          }],
+        };
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  registerAppTool(
+    server,
+    "codex_skin_handoff_restart_from_widget",
+    {
+      title: "Confirm restart from the Codex Skin designer card",
+      description: [
+        "App-only companion for the trusted designer restart card after an applied theme could not hot-apply.",
+        "It requires a short-lived, one-use token bound to the exact designer state and accepts no path, command, port, or fixed confirmation literal.",
+        "The independent verified handoff closes ChatGPT, so the current task ends during restart.",
+      ].join(" "),
+      inputSchema: z.object({
+        expectedStateVersion: z.number().int().nonnegative(),
+        userPresenceToken: userPresenceTokenSchema,
+      }).strict(),
+      outputSchema: z.object({
+        scheduled: z.literal(true),
+        currentTaskWillEnd: z.literal(true),
+        openNewTaskAfterRestart: z.literal(true),
+      }).strict(),
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false },
+      _meta: {
+        ui: { visibility: ["app"] },
+        "openai/toolInvocation/invoking": "Confirming the restart card…",
+        "openai/toolInvocation/invoked": "Restart handoff scheduled from the designer card.",
+      },
+    },
+    async ({ expectedStateVersion, userPresenceToken }) => {
+      try {
+        const targetRef = `state-${expectedStateVersion}`;
+        userPresence.consume(userPresenceToken, "restart-handoff", targetRef);
+        const state = await getDesignerState();
+        if (state.stateVersion !== expectedStateVersion) {
+          throw new Error("Designer state changed after restart confirmation; review the current theme again.");
+        }
+        await scheduleRestartHandoff();
+        return {
+          structuredContent: {
+            scheduled: true as const,
+            currentTaskWillEnd: true as const,
+            openNewTaskAfterRestart: true as const,
+          },
+          content: [{
+            type: "text" as const,
+            text: "The designer card scheduled the verified independent restart handoff. This task will close when ChatGPT restarts.",
           }],
         };
       } catch (error) {

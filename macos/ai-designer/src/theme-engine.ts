@@ -1348,13 +1348,16 @@ export async function applyPreview(previewId: string): Promise<Record<string, un
       && crypto.createHash("sha256").update(current.artwork).digest("hex")
         === crypto.createHash("sha256").update(artworkTheme.artwork).digest("hex");
     if (alreadyApplied) {
+      const live = await hotApply();
       return {
         ...await getDesignerState(previewId),
         applied: {
           previewId,
           alreadyApplied: true,
-          live: false,
-          detail: "This preview is already active; the existing undo point was preserved.",
+          ...live,
+          detail: live.live
+            ? "This preview was already active and has now been reapplied to the live window; the existing undo point was preserved."
+            : "This preview is already saved as active, but the live window still needs the separate restart confirmation shown in the designer card; the existing undo point was preserved.",
         },
       };
     }
